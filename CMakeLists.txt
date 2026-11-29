@@ -74,3 +74,42 @@ endif()
 
 enable_testing()
 add_test(NAME portable COMMAND cpu_tests)
+
+if(WIN32)
+  if(MSVC)
+    set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} /I\"${CMAKE_SOURCE_DIR}/resources\"")
+  else()
+    set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} -I${CMAKE_SOURCE_DIR}/resources")
+  endif()
+
+  add_executable(cursor-plan-usage-windows WIN32
+    src/win32/main.cpp
+    src/win32/dpapi.cpp
+    src/win32/winhttp_client.cpp
+    src/win32/icon_renderer.cpp
+    src/win32/popup_window.cpp
+    src/win32/settings_dialog.cpp
+    src/win32/autostart.cpp
+    src/win32/tray_icon.cpp
+    resources/app.rc
+  )
+  target_include_directories(cursor-plan-usage-windows PRIVATE src/win32 resources)
+  target_link_libraries(cursor-plan-usage-windows PRIVATE
+    cpu_core winhttp crypt32 advapi32 shell32 user32 gdi32 comctl32)
+  target_compile_definitions(cursor-plan-usage-windows PRIVATE
+    _WIN32_WINNT=0x0A00
+    WINVER=0x0A00
+    UNICODE
+    _UNICODE
+    NOMINMAX
+  )
+  if(MSVC)
+    target_compile_options(cursor-plan-usage-windows PRIVATE /W4 /EHsc /utf-8)
+    target_link_options(cursor-plan-usage-windows PRIVATE /ENTRY:wWinMainCRTStartup)
+  else()
+    target_compile_options(cursor-plan-usage-windows PRIVATE -Wall -Wextra -Wpedantic)
+    # MinGW's -mwindows entry point is WinMain unless -municode selects wWinMain.
+    target_link_options(cursor-plan-usage-windows PRIVATE -municode)
+  endif()
+  set_target_properties(cursor-plan-usage-windows PROPERTIES OUTPUT_NAME "cursor-plan-usage-windows")
+endif()
