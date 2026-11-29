@@ -95,4 +95,8 @@ The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`),
 
 ## License
 
-MIT. Copyright (c) 2026 Maruan Biasi El Achkar.
+This project is licensed under the GNU General Public License v3.0. See LICENSE.
+
+Copyright (c) 2026 Maruan Biasi El Achkar.
+
+Vendored third-party code under `third_party/` keeps its own license and is not relicensed. SQLite is public domain, and nlohmann/json is MIT. Both are compatible with GPL-3.0. See `third_party/README.md`.
