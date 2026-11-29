@@ -58,7 +58,7 @@ The token stays in memory for that request and is wiped before the function retu
 
 ## Build
 
-Windows, with Visual Studio 2022 (the primary toolchain):
+Windows, with Visual Studio 2022 or Visual Studio 2026 (the primary toolchain):
 
 ```bat
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -66,7 +66,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The executable is `build\Release\cursor-plan-usage-windows.exe`. The installer script is `installer/cursor-plan-usage.iss` (Inno Setup 6):
+On Visual Studio 2026, use `-G "Visual Studio 18 2026"` instead. The executable is `build\Release\cursor-plan-usage-windows.exe`. The installer script is `installer/cursor-plan-usage.iss` (Inno Setup 6):
 
 ```bat
 ISCC.exe /DExePath=build\Release\cursor-plan-usage-windows.exe installer\cursor-plan-usage.iss
@@ -86,7 +86,7 @@ Dependencies are vendored: the SQLite amalgamation and the nlohmann/json single 
 
 The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by the unit tests on Linux.
 
-The Windows executable also cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script. That build was not run. It was not compiled with MSVC in this environment. GitHub Actions is set up to build with MSVC and to publish an Inno Setup installer on `v*` tags. These still need a real Windows session:
+The Windows executable also cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script. That build was not run. GitHub Actions builds with the Visual Studio the `windows-latest` image provides (2022 or 2026) and publishes an Inno Setup installer on `v*` tags. These still need a real Windows session:
 
 - the notification icon, layered taskbar label, and click behavior
 - DPAPI `CryptUnprotectData` against a real Cursor `Local State`
