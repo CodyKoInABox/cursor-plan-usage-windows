@@ -108,7 +108,8 @@ if(WIN32)
   )
   if(MSVC)
     target_compile_options(cursor-plan-usage-windows PRIVATE /W4 /EHsc /utf-8)
-    target_link_options(cursor-plan-usage-windows PRIVATE /ENTRY:wWinMainCRTStartup)
+    # The .rc already embeds the DPI manifest. The linker's default manifest is a second ID 1.
+    target_link_options(cursor-plan-usage-windows PRIVATE /ENTRY:wWinMainCRTStartup /MANIFEST:NO)
   else()
     target_compile_options(cursor-plan-usage-windows PRIVATE -Wall -Wextra -Wpedantic)
     # MinGW's -mwindows entry point is WinMain unless -municode selects wWinMain.
