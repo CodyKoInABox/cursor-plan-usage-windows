@@ -84,9 +84,9 @@ Dependencies are vendored: the SQLite amalgamation and the nlohmann/json single 
 
 ## What was verified where
 
-The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by the unit tests on Linux.
+The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 282 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
 
-The Windows executable also cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script. That build was not run. GitHub Actions builds with the Visual Studio the `windows-latest` image provides (2022 or 2026) and publishes an Inno Setup installer on `v*` tags. These still need a real Windows session:
+The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. Neither binary was launched. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
 
 - the notification icon, layered taskbar label, and click behavior
 - DPAPI `CryptUnprotectData` against a real Cursor `Local State`
