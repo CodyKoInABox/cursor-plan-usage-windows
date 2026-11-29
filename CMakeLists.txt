@@ -54,6 +54,7 @@ target_include_directories(cpu_core PUBLIC src/portable third_party)
 target_link_libraries(cpu_core PUBLIC cpu_sqlite)
 if(MSVC)
   target_compile_options(cpu_core PRIVATE /W4 /EHsc /utf-8)
+  target_compile_definitions(cpu_core PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
   target_compile_options(cpu_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
@@ -68,6 +69,7 @@ target_compile_definitions(cpu_tests PRIVATE
 )
 if(MSVC)
   target_compile_options(cpu_tests PRIVATE /W4 /EHsc /utf-8)
+  target_compile_definitions(cpu_tests PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
   target_compile_options(cpu_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
@@ -102,6 +104,7 @@ if(WIN32)
     UNICODE
     _UNICODE
     NOMINMAX
+    _CRT_SECURE_NO_WARNINGS
   )
   if(MSVC)
     target_compile_options(cursor-plan-usage-windows PRIVATE /W4 /EHsc /utf-8)
