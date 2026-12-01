@@ -89,7 +89,7 @@ void SettingsDialog::show(const cpu::Settings& settings) {
                                  reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAutostart)), instance_,
                                  nullptr);
     y += 36;
-    CreateWindowExW(0, L"STATIC", L"Icon text size", WS_CHILD | WS_VISIBLE, x, y, w, 18, hwnd_, nullptr,
+    CreateWindowExW(0, L"STATIC", L"Icon size", WS_CHILD | WS_VISIBLE, x, y, w, 18, hwnd_, nullptr,
                     instance_, nullptr);
     textSize_ = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, x, y + 18, 180,
                                 200, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kTextSize)),

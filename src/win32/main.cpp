@@ -13,6 +13,7 @@
 #include "winhttp_client.hpp"
 
 #include <commctrl.h>
+#include <shlobj.h>
 
 #include <atomic>
 #include <chrono>
@@ -104,9 +105,10 @@ struct App {
 
   void refreshUi() {
     const int64_t now = nowMs();
-    tray.update(tracker.iconText(), tracker.level(), tracker.tooltip(now), tracker.settings());
+    const cpu::PopupModel model = tracker.popup(now);
+    tray.update(model, tracker.tooltip(now), tracker.settings());
     if (popup.visible()) {
-      popup.show(tracker.popup(now), tracker.settings());
+      popup.show(model, tracker.settings());
     }
   }
 
@@ -208,6 +210,10 @@ struct App {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+  // A stable AppUserModelID lets the shell keep the notification icons with this
+  // program when the user drags them out of the overflow.
+  SetCurrentProcessExplicitAppUserModelID(L"CodyKoInABox.CursorPlanUsageWindows");
+
   if (HMODULE user = GetModuleHandleW(L"user32.dll")) {
     using SetDpi = BOOL(WINAPI*)(HANDLE);
     if (auto setDpi = cpu::win::loadProc<SetDpi>(user, "SetProcessDpiAwarenessContext")) {

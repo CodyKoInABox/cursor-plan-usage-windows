@@ -487,9 +487,10 @@ void testJwtRedactPathsSettings() {
   EXPECT_EQ(again.apiBaseUrl, "https://api2.cursor.sh");
   int r = 0, g = 0, b = 0;
   EXPECT(cpu::parseHexColor("E6B422", r, g, b) && r == 0xE6 && g == 0xB4 && b == 0x22);
-  EXPECT(cpu::textSizePx("small") == 12);
-  EXPECT(cpu::textSizePx("large") == 16);
-  EXPECT(cpu::textSizePx("medium") == 14);
+  EXPECT(cpu::iconGlyphBias("small") == -1);
+  EXPECT(cpu::iconGlyphBias("large") == 1);
+  EXPECT(cpu::iconGlyphBias("medium") == 0);
+  EXPECT(cpu::iconGlyphBias("nope") == 0);
 }
 
 void testCryptoAndUnseal() {
