@@ -1,6 +1,6 @@
 # Cursor Plan Usage for Windows
 
-A small native Windows tray app that shows the same Cursor Models (CM) and Other Models (OM) numbers as the [Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) extension. The tray icon and the label next to the notification area read like the extension status bar, for example `CM 45% · OM 20%`. Click either one for the billing-cycle breakdown.
+A small native Windows tray app that shows the same Cursor Models (CM) and Other Models (OM) numbers as the [Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) extension. Two notification icons sit in the tray, one per meter. Each icon draws that meter's rounded percent (for example `45` and `20`) with `CM` or `OM` above it. Hover either icon for the full line, `CM 45% · OM 20%`, plus the last update and any error. Left-click either icon for the billing-cycle breakdown.
 
 The extension is the source of truth for the unofficial `api2.cursor.sh` endpoints, the `state.vscdb` token lookup, DPAPI decryption, and the meter math. This app does not include the extension's git features (since last commit, this branch, usage history, or CSV export).
 
@@ -12,7 +12,11 @@ You can also copy the executable anywhere and run it. One instance runs at a tim
 
 ## Run
 
-Launch the executable. It adds a notification icon and a text label just left of the tray. Hover for the last successful update and any error. Left-click the icon or the label for the detail popup. Right-click for Refresh, Settings, and Exit.
+Launch the executable. It adds two notification icons. Hover either one for the last successful update and any error. Left-click either icon for the detail popup. Right-click for Refresh, Settings, and Exit.
+
+The icons are real notification-area icons, registered under fixed GUIDs, so Windows remembers each one. Drag an icon out of the overflow (the ^ chevron) to keep it visible on the taskbar. There is no separate text label beside the tray. The GUIDs are part of the program: changing them would make Windows treat the icons as new.
+
+The meter name and the number are drawn with a small pixel font, not Segoe UI. A 16 px notification slot (100% DPI) is too small for antialiased text to show both. The same shapes are scaled to the slot at 20, 24, and 32 px (125%, 150%, and 200% DPI).
 
 The popup shows:
 
@@ -22,7 +26,7 @@ The popup shows:
 - the last updated time
 - Refresh, Settings, and Exit
 
-Color follows the higher of the CM, OM, and fixed on-demand percentages: the normal color below the warn threshold, yellow at 80%, red at 95%. Those thresholds are configurable. A balloon is shown once per billing cycle when a threshold is crossed.
+Each icon is colored from that meter's own percent: the normal color below the warn threshold, yellow at 80%, red at 95%. Those thresholds and colors are configurable. On-demand spend uses the same thresholds for its popup bar and for the once-per-cycle balloon. It does not recolor the CM or OM icons. A balloon is shown once per billing cycle when a threshold is crossed.
 
 ## Settings
 
@@ -33,7 +37,7 @@ Settings are stored in `%APPDATA%\cursor-plan-usage-windows\settings.ini`. The f
 | Refresh interval | 180 seconds (allowed range 30–86400) |
 | Warn / critical thresholds | 80 and 95 |
 | Start with Windows | off |
-| Icon text size | medium (12 / 14 / 16 px) |
+| Icon size | medium. Small, medium, and large change how big the digits are inside the icon. The bitmap itself matches the notification slot (16 px at 100% DPI, 20 at 125%, 24 at 150%, 32 at 200%) so Windows does not have to scale it. |
 | Colors | `E8EEF7`, `E6B422`, `E85D4C` |
 
 Start with Windows writes a per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value named `CursorPlanUsageWindows`. Turning it off removes that value. No administrator rights are required.
@@ -88,7 +92,7 @@ The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, 
 
 The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. Neither binary was launched. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
 
-- the notification icon, layered taskbar label, and click behavior
+- dragging the CM and OM icons out of the overflow, and the same placement on Windows 11
 - DPAPI `CryptUnprotectData` against a real Cursor `Local State`
 - popup and settings painting
 - the Inno Setup installer and the "start with Windows" registry value
