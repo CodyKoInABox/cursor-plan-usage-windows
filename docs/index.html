@@ -183,8 +183,9 @@
             <h3>Light, dark, and DPI</h3>
             <ul role="list">
               <li>
-                The popup and the settings window follow the Windows app theme,
-                light or dark
+                Theme is System, Light, or Dark. System follows the Windows app
+                theme. Light and Dark override it for the popup and the
+                settings window
               </li>
               <li>
                 Text uses Segoe UI Variable when it is installed, otherwise
@@ -299,13 +300,16 @@
                 </td>
               </tr>
               <tr>
-                <td>Theme</td>
-                <td>Windows app theme</td>
+                <td><code>theme</code></td>
+                <td>system</td>
                 <td>
-                  Not a key in <code>settings.ini</code>. The popup and the
-                  settings window follow <code>AppsUseLightTheme</code>, so
-                  they are light or dark with Windows. Text and corners follow
-                  the monitor DPI.
+                  System, Light, or Dark in the settings window. Stored as
+                  <code>system</code>, <code>light</code>, or
+                  <code>dark</code>. <code>system</code> follows the Windows
+                  app theme (<code>AppsUseLightTheme</code>).
+                  <code>light</code> and <code>dark</code> override it for the
+                  popup and the settings window. Any other value is stored as
+                  <code>system</code>.
                 </td>
               </tr>
               <tr>
