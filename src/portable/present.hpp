@@ -21,6 +21,10 @@ struct PopupModel {
   std::string onDemandDetail;
   bool onDemandBar = false;
   double onDemandPct = 0;
+  // Empty until 1% of the cycle has elapsed. See forecastUsage.
+  std::string cmForecast;
+  std::string omForecast;
+  std::string onDemandForecast;
   std::string updated;
   std::string error;
   std::string tokenWarning;

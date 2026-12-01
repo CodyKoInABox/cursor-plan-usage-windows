@@ -36,4 +36,15 @@ std::optional<double> projectCyclePct(double usedPct, std::optional<double> prog
   return projected;
 }
 
+UsageForecast forecastUsage(double cmPct, double omPct, const OnDemandUsage* onDemand,
+                            std::optional<double> progressPct, double minProgressPct) {
+  UsageForecast forecast;
+  forecast.cmEndPct = projectCyclePct(cmPct, progressPct, minProgressPct);
+  forecast.omEndPct = projectCyclePct(omPct, progressPct, minProgressPct);
+  if (onDemand && onDemand->mode != OnDemandMode::Disabled) {
+    forecast.onDemandEndCents = projectCyclePct(onDemand->usedCents, progressPct, minProgressPct);
+  }
+  return forecast;
+}
+
 }  // namespace cpu

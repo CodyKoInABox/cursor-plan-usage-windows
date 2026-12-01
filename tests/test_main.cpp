@@ -206,6 +206,21 @@ void testProjection() {
   EXPECT_NEAR(*cpu::projectCyclePct(2, 1, 1), 200, 1e-6);
   EXPECT(!cpu::projectCyclePct(2, 0.5, 1));
   EXPECT_NEAR(*cpu::projectCyclePct(80, 40), 200, 1e-6);
+
+  cpu::OnDemandUsage fixed{cpu::OnDemandMode::Fixed, 340, 2000};
+  auto shown = cpu::forecastUsage(28.5, 40, &fixed, 25);
+  EXPECT_NEAR(*shown.cmEndPct, 114, 1e-9);
+  EXPECT_NEAR(*shown.omEndPct, 160, 1e-9);
+  EXPECT_NEAR(*shown.onDemandEndCents, 1360, 1e-6);
+  auto quiet = cpu::forecastUsage(28.5, 40, &fixed, cpu::kDisplayProjectionProgressPct - 0.1);
+  EXPECT(!quiet.cmEndPct && !quiet.omEndPct && !quiet.onDemandEndCents);
+  auto edge = cpu::forecastUsage(28.5, 40, &fixed, cpu::kDisplayProjectionProgressPct);
+  EXPECT(edge.cmEndPct.has_value());
+  cpu::OnDemandUsage off{cpu::OnDemandMode::Disabled, 120, 0};
+  EXPECT(!cpu::forecastUsage(10, 10, &off, 50).onDemandEndCents);
+  cpu::OnDemandUsage open{cpu::OnDemandMode::Unlimited, 750, 0};
+  EXPECT_NEAR(*cpu::forecastUsage(10, 10, &open, 25).onDemandEndCents, 3000, 1e-6);
+  EXPECT(!cpu::forecastUsage(10, 10, nullptr, std::nullopt).cmEndPct);
 }
 
 void testAlertsAndOnDemand() {
@@ -365,16 +380,40 @@ void testFixtures() {
   EXPECT_NEAR(popup.cyclePct, 25, 1e-6);
   EXPECT_EQ(popup.cycleEnd, "Dec 1, 2026");
   EXPECT_EQ(popup.onDemandHeadline, "Off");
+  EXPECT(popup.onDemandForecast.empty());
+  EXPECT_EQ(popup.cmForecast, "At this pace: about 114% by cycle end");
+  EXPECT_EQ(popup.omForecast, "At this pace: about 160% by cycle end");
   EXPECT(popup.level == cpu::AlertLevel::Normal);
+
+  const int64_t early = start + (end - start) / 200;
+  auto earlyPopup = cpu::buildPopup(&snap, "", early, "14:05", settings);
+  EXPECT(earlyPopup.hasCycle);
+  EXPECT(earlyPopup.cmForecast.empty());
+  EXPECT(earlyPopup.omForecast.empty());
+  const int64_t onePct = start + (end - start) / 100;
+  auto onePopup = cpu::buildPopup(&snap, "", onePct, "14:05", settings);
+  EXPECT_EQ(onePopup.cmForecast, "At this pace: about 2850% by cycle end");
 
   auto odSnap = cpu::buildUsageSnapshot(onDemand, plan, "", now, std::nullopt);
   auto odPopup = cpu::buildPopup(&odSnap, "", now, "14:05", settings);
   EXPECT_EQ(odPopup.onDemandHeadline, "$3.40 / $20.00");
   EXPECT_EQ(odPopup.onDemandDetail, "17% of limit · $16.60 left");
+  EXPECT_EQ(odPopup.onDemandForecast, "At this pace: about $13.60 / $20.00 by cycle end");
+  EXPECT_EQ(odPopup.cmForecast, "At this pace: about 114% by cycle end");
+
+  cpu::UsageSnapshot unlimited = odSnap;
+  unlimited.onDemand.mode = cpu::OnDemandMode::Unlimited;
+  unlimited.onDemand.usedCents = 750;
+  unlimited.onDemand.limitCents = 0;
+  auto unlimitedPopup = cpu::buildPopup(&unlimited, "", now, "14:05", settings);
+  EXPECT_EQ(unlimitedPopup.onDemandForecast, "At this pace: about $30.00 by cycle end");
 
   auto zeroSnap = cpu::buildUsageSnapshot(zero, "", "pro", now, std::nullopt);
   EXPECT_NEAR(zeroSnap.autoPercentUsed, 0, 1e-9);
   EXPECT_NEAR(zeroSnap.apiPercentUsed, 0, 1e-9);
+  auto zeroPopup = cpu::buildPopup(&zeroSnap, "", now, "14:05", settings);
+  EXPECT_EQ(zeroPopup.cmForecast, "At this pace: about 0% by cycle end");
+  EXPECT_EQ(zeroPopup.omForecast, "At this pace: about 0% by cycle end");
   EXPECT(cpu::parseCycleEndMs(zeroSnap.cycleEndRaw) == end);
   EXPECT_EQ(cpu::iconTextFor(nullptr), std::string("CM -- \xC2\xB7 OM --"));
   EXPECT_EQ(cpu::buildTooltip("CM 29% \xC2\xB7 OM 40%", "14:05", "Network error"),
