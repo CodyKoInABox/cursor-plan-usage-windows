@@ -280,6 +280,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   });
   app.popup.setActions([&] { app.request(true); }, [&] { app.settingsDialog.show(app.tracker.settings()); },
                        [&] { app.shutdown(); });
+  app.popup.setMoved([&](int x, int y) {
+    cpu::Settings next = app.tracker.settings();
+    next.hasPopupPosition = true;
+    next.popupX = x;
+    next.popupY = y;
+    app.settings = next;
+    app.tracker.updateSettings(next);
+    try {
+      cpu::saveSettings(app.settingsPath, next);
+    } catch (...) {
+      cpu::logError("could not save settings");
+    }
+  });
   app.settingsDialog.setSaved([&](const cpu::Settings& next) { app.onSettingsSaved(next); });
 
   app.refreshUi();

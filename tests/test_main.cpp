@@ -11,6 +11,7 @@
 #include "log.hpp"
 #include "on_demand.hpp"
 #include "paths.hpp"
+#include "popup_geom.hpp"
 #include "present.hpp"
 #include "projection.hpp"
 #include "redact.hpp"
@@ -524,6 +525,8 @@ void testJwtRedactPathsSettings() {
   EXPECT_EQ(loaded.colorNormal, "112233");
   EXPECT_EQ(loaded.apiBaseUrl, "https://api2.cursor.sh");
   EXPECT(readFile(path).find(kJwt) != std::string::npos);
+  EXPECT(!loaded.hasPopupPosition);
+  EXPECT(readFile(path).find("popup_x") == std::string::npos);
   auto again = cpu::loadSettings(path);
   EXPECT_EQ(again.apiBaseUrl, "https://api2.cursor.sh");
   int r = 0, g = 0, b = 0;
@@ -548,6 +551,40 @@ void testJwtRedactPathsSettings() {
     }
     EXPECT_EQ(cpu::loadSettings(themePath).theme, "light");
   }
+
+  settings.hasPopupPosition = true;
+  settings.popupX = -120;
+  settings.popupY = 40;
+  cpu::saveSettings(path, settings);
+  loaded = cpu::loadSettings(path);
+  EXPECT(loaded.hasPopupPosition);
+  EXPECT(loaded.popupX == -120);
+  EXPECT(loaded.popupY == 40);
+  {
+    std::ofstream raw(path, std::ios::binary | std::ios::trunc);
+    raw << "popup_x=12\npopup_y=nope\n";
+  }
+  EXPECT(!cpu::loadSettings(path).hasPopupPosition);
+
+  const cpu::ScreenRect work{0, 0, 1920, 1080};
+  EXPECT(cpu::popupIntersects(10, 10, 100, 80, work));
+  EXPECT(!cpu::popupIntersects(-5000, -5000, 400, 380, work));
+  EXPECT(!cpu::popupIntersects(1920, 0, 400, 380, work));
+  int x = 10;
+  int y = 3;
+  cpu::snapPopup(x, y, 100, 80, work, 16);
+  EXPECT(x == 0);
+  EXPECT(y == 0);
+  x = 1828;
+  y = 995;
+  cpu::snapPopup(x, y, 100, 80, work, 16);
+  EXPECT(x == 1820);
+  EXPECT(y == 1000);
+  x = 400;
+  y = 300;
+  cpu::snapPopup(x, y, 100, 80, work, 16);
+  EXPECT(x == 400);
+  EXPECT(y == 300);
 }
 
 void testCryptoAndUnseal() {

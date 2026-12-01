@@ -151,6 +151,10 @@ Settings loadSettings(const std::string& path) {
     return settings;
   }
   std::string line;
+  bool sawPopupX = false;
+  bool sawPopupY = false;
+  int popupX = 0;
+  int popupY = 0;
   while (std::getline(in, line)) {
     const auto trimmed = trim(line);
     if (trimmed.empty() || trimmed[0] == '#' || trimmed[0] == ';') {
@@ -178,6 +182,12 @@ Settings loadSettings(const std::string& path) {
         settings.startWithWindows = parseBool(value, false);
       } else if (key == "theme") {
         settings.theme = value;
+      } else if (key == "popup_x") {
+        popupX = std::stoi(value);
+        sawPopupX = true;
+      } else if (key == "popup_y") {
+        popupY = std::stoi(value);
+        sawPopupY = true;
       } else if (key == "text_size") {
         settings.textSize = value;
       } else if (key == "color_normal") {
@@ -192,6 +202,11 @@ Settings loadSettings(const std::string& path) {
     } catch (...) {
       // Keep the default for this key.
     }
+  }
+  if (sawPopupX && sawPopupY) {
+    settings.hasPopupPosition = true;
+    settings.popupX = popupX;
+    settings.popupY = popupY;
   }
   return normalizeSettings(settings);
 }
@@ -212,6 +227,10 @@ void saveSettings(const std::string& path, const Settings& input) {
   out << "critical_threshold=" << settings.criticalThreshold << "\n";
   out << "start_with_windows=" << (settings.startWithWindows ? "1" : "0") << "\n";
   out << "theme=" << settings.theme << "\n";
+  if (settings.hasPopupPosition) {
+    out << "popup_x=" << settings.popupX << "\n";
+    out << "popup_y=" << settings.popupY << "\n";
+  }
   out << "text_size=" << settings.textSize << "\n";
   out << "color_normal=" << settings.colorNormal << "\n";
   out << "color_warn=" << settings.colorWarn << "\n";

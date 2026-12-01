@@ -1,7 +1,9 @@
 #include "popup_window.hpp"
 
+#include "popup_geom.hpp"
 #include "settings.hpp"
 
+#include <shellapi.h>
 #include <windowsx.h>
 
 #include <algorithm>
@@ -37,6 +39,85 @@ void wrappedText(HDC dc, HFONT font, COLORREF color, const std::wstring& text, R
   SetTextColor(dc, color);
   DrawTextW(dc, text.c_str(), -1, &rc, DT_WORDBREAK | DT_NOPREFIX);
   SelectObject(dc, old);
+}
+
+bool intersectsAnyMonitor(int x, int y, int width, int height) {
+  struct Search {
+    int x;
+    int y;
+    int width;
+    int height;
+    bool hit;
+  } search{x, y, width, height, false};
+  EnumDisplayMonitors(
+      nullptr, nullptr,
+      [](HMONITOR, HDC, LPRECT rect, LPARAM param) -> BOOL {
+        auto* found = reinterpret_cast<Search*>(param);
+        const cpu::ScreenRect screen{rect->left, rect->top, rect->right, rect->bottom};
+        if (cpu::popupIntersects(found->x, found->y, found->width, found->height, screen)) {
+          found->hit = true;
+          return FALSE;
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&search));
+  return search.hit;
+}
+
+void snapToWorkArea(int& x, int& y, int width, int height, int threshold) {
+  POINT center{x + width / 2, y + height / 2};
+  HMONITOR monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  if (!monitor || !GetMonitorInfoW(monitor, &info)) {
+    return;
+  }
+  const cpu::ScreenRect work{info.rcWork.left, info.rcWork.top, info.rcWork.right, info.rcWork.bottom};
+  cpu::snapPopup(x, y, width, height, work, threshold);
+}
+
+void placeAboveTray(int& x, int& y, int width, int height, int margin) {
+  APPBARDATA bar{};
+  bar.cbSize = sizeof(bar);
+  RECT work{};
+  SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+  x = work.right - width - margin;
+  y = work.bottom - height - margin;
+  if (!SHAppBarMessage(ABM_GETTASKBARPOS, &bar)) {
+    return;
+  }
+  if (bar.uEdge == ABE_TOP) {
+    x = bar.rc.right - width - margin;
+    y = bar.rc.bottom + margin;
+  } else if (bar.uEdge == ABE_LEFT) {
+    x = bar.rc.right + margin;
+    y = bar.rc.bottom - height - margin;
+  } else if (bar.uEdge == ABE_RIGHT) {
+    x = bar.rc.left - width - margin;
+    y = bar.rc.bottom - height - margin;
+  } else {
+    x = bar.rc.right - width - margin;
+    y = bar.rc.top - height - margin;
+  }
+  HMONITOR monitor = MonitorFromRect(&bar.rc, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  if (!monitor || !GetMonitorInfoW(monitor, &info)) {
+    return;
+  }
+  const RECT& area = info.rcWork;
+  if (x < area.left) {
+    x = area.left;
+  }
+  if (y < area.top) {
+    y = area.top;
+  }
+  if (x + width > area.right) {
+    x = area.right - width;
+  }
+  if (y + height > area.bottom) {
+    y = area.bottom - height;
+  }
 }
 
 }  // namespace
@@ -77,6 +158,8 @@ void PopupWindow::setActions(Action refresh, Action settings, Action exit) {
   onSettings_ = std::move(settings);
   onExit_ = std::move(exit);
 }
+
+void PopupWindow::setMoved(std::function<void(int, int)> moved) { onMoved_ = std::move(moved); }
 
 bool PopupWindow::visible() const { return hwnd_ && IsWindowVisible(hwnd_); }
 
@@ -141,6 +224,43 @@ void PopupWindow::ensureBuffer(int width, int height) {
   bufferH_ = height;
 }
 
+void PopupWindow::beginDrag(POINT) {
+  POINT cursor{};
+  GetCursorPos(&cursor);
+  RECT window{};
+  GetWindowRect(hwnd_, &window);
+  grabX_ = cursor.x - window.left;
+  grabY_ = cursor.y - window.top;
+  dragging_ = true;
+  SetCapture(hwnd_);
+}
+
+void PopupWindow::finishDrag() {
+  if (!dragging_) {
+    return;
+  }
+  dragging_ = false;
+  if (GetCapture() == hwnd_) {
+    ReleaseCapture();
+  }
+  RECT window{};
+  GetWindowRect(hwnd_, &window);
+  int x = window.left;
+  int y = window.top;
+  const int width = window.right - window.left;
+  const int height = window.bottom - window.top;
+  snapToWorkArea(x, y, width, height, scale(16, theme_.dpi));
+  if (x != window.left || y != window.top) {
+    SetWindowPos(hwnd_, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+  }
+  settings_.hasPopupPosition = true;
+  settings_.popupX = x;
+  settings_.popupY = y;
+  if (onMoved_) {
+    onMoved_(x, y);
+  }
+}
+
 int PopupWindow::hitButton(POINT pt) const {
   if (PtInRect(&layout_.refresh, pt)) {
     return kRefresh;
@@ -166,23 +286,33 @@ void PopupWindow::relayout(bool keepOrigin) {
   int originX = current.left;
   int originY = current.top;
   if (!keepOrigin) {
-    RECT work{};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    originX = cursor.x - layout_.width / 2;
-    originY = cursor.y - layout_.height - scale(12, theme_.dpi);
-    if (originY < work.top) {
-      originY = cursor.y + scale(16, theme_.dpi);
-    }
-    if (originX < work.left) {
-      originX = work.left;
-    }
-    if (originX + layout_.width > work.right) {
-      originX = work.right - layout_.width;
-    }
-    if (originY + layout_.height > work.bottom) {
-      originY = work.bottom - layout_.height;
+    const bool savedOnScreen =
+        settings_.hasPopupPosition &&
+        intersectsAnyMonitor(settings_.popupX, settings_.popupY, layout_.width, layout_.height);
+    if (savedOnScreen) {
+      originX = settings_.popupX;
+      originY = settings_.popupY;
+    } else if (settings_.hasPopupPosition) {
+      placeAboveTray(originX, originY, layout_.width, layout_.height, scale(8, theme_.dpi));
+    } else {
+      RECT work{};
+      SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+      POINT cursor{};
+      GetCursorPos(&cursor);
+      originX = cursor.x - layout_.width / 2;
+      originY = cursor.y - layout_.height - scale(12, theme_.dpi);
+      if (originY < work.top) {
+        originY = cursor.y + scale(16, theme_.dpi);
+      }
+      if (originX < work.left) {
+        originX = work.left;
+      }
+      if (originX + layout_.width > work.right) {
+        originX = work.right - layout_.width;
+      }
+      if (originY + layout_.height > work.bottom) {
+        originY = work.bottom - layout_.height;
+      }
     }
   }
   SetWindowPos(hwnd_, HWND_TOPMOST, originX, originY, layout_.width, layout_.height, SWP_NOACTIVATE);
@@ -217,6 +347,7 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
     textLine(dc, theme_.title, theme_.text, headline, rc, DT_LEFT);
   }
   y += scale(28, dpi);
+  hit.drag = RECT{0, 0, width, y};
 
   const int colGap = scale(16, dpi);
   const int colW = (width - pad * 2 - colGap) / 2;
@@ -449,7 +580,25 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
       EndPaint(hwnd, &ps);
       return 0;
     }
+    case WM_SETCURSOR:
+      if (LOWORD(lparam) == HTCLIENT && !dragging_) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        ScreenToClient(hwnd, &cursor);
+        if (hitButton(cursor) == 0 && PtInRect(&layout_.drag, cursor)) {
+          SetCursor(LoadCursor(nullptr, IDC_SIZEALL));
+          return TRUE;
+        }
+      }
+      break;
     case WM_MOUSEMOVE: {
+      if (dragging_) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        SetWindowPos(hwnd, HWND_TOPMOST, cursor.x - grabX_, cursor.y - grabY_, 0, 0,
+                     SWP_NOSIZE | SWP_NOACTIVATE);
+        return 0;
+      }
       POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
       const int hot = hitButton(pt);
       if (hot != hot_) {
@@ -470,7 +619,18 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         InvalidateRect(hwnd, nullptr, FALSE);
       }
       return 0;
+    case WM_LBUTTONDOWN: {
+      POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      if (hitButton(pt) == 0 && PtInRect(&layout_.drag, pt)) {
+        beginDrag(pt);
+      }
+      return 0;
+    }
     case WM_LBUTTONUP: {
+      if (dragging_) {
+        finishDrag();
+        return 0;
+      }
       POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
       switch (hitButton(pt)) {
         case kRefresh:
@@ -499,6 +659,11 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         return 0;
       }
       break;
+    case WM_CAPTURECHANGED:
+      if (dragging_) {
+        finishDrag();
+      }
+      return 0;
     case WM_CLOSE:
       hide();
       return 0;
