@@ -104,14 +104,14 @@ bool parseHexColor(std::string_view text, int& r, int& g, int& b) {
   return true;
 }
 
-int textSizePx(const std::string& textSize) {
+int iconGlyphBias(const std::string& textSize) {
   if (textSize == "small") {
-    return 12;
+    return -1;
   }
   if (textSize == "large") {
-    return 16;
+    return 1;
   }
-  return 14;
+  return 0;
 }
 
 Settings normalizeSettings(Settings settings) {
