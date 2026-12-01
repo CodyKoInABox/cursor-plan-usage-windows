@@ -1,8 +1,8 @@
 # Cursor Plan Usage for Windows
 
-A small native Windows tray app that shows the same Cursor Models (CM) and Other Models (OM) numbers as the [Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) extension. Two notification icons sit in the tray, one per meter. Each icon draws that meter's rounded percent (for example `45` and `20`) with `CM` or `OM` above it. Hover either icon for the full line, `CM 45% · OM 20%`, plus the last update and any error. Left-click either icon for the billing-cycle breakdown.
+A small native Windows tray app that shows the same Cursor Models (CM) and Other Models (OM) numbers as the [Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) extension. One notification icon sits in the tray. It is that project's logo and does not draw a percent. Hover it for `CM 45% · OM 20%`, plus the last update and any error. Left-click it for the billing-cycle breakdown.
 
-The extension is the source of truth for the unofficial `api2.cursor.sh` endpoints, the `state.vscdb` token lookup, DPAPI decryption, and the meter math. This app does not include the extension's git features (since last commit, this branch, usage history, or CSV export).
+The extension is the source of truth for the unofficial `api2.cursor.sh` endpoints, the `state.vscdb` token lookup, DPAPI decryption, and the meter math. This app does not include the extension's git features (since last commit, this branch, usage history, or CSV export). Its website is [codykoinabox.github.io/cursor-plan-usage](https://codykoinabox.github.io/cursor-plan-usage/). This Windows app's website is [codykoinabox.github.io/cursor-plan-usage-windows](https://codykoinabox.github.io/cursor-plan-usage-windows/).
 
 ## Install
 
@@ -12,13 +12,11 @@ You can also copy the executable anywhere and run it. One instance runs at a tim
 
 ## Run
 
-Launch the executable. It adds two notification icons. Hover either one for the last successful update and any error. Left-click either icon for the detail popup. The title area of the popup can be dragged; buttons stay put. The position is saved in settings.ini when the popup is dropped, and restored the next time it opens. If that screen is gone, the popup opens above the tray. Dropping it within 16 device pixels of a work-area edge or corner snaps it there. Right-click an icon for Refresh, Settings, and Exit.
+Launch the executable. It adds one notification icon, the logo from Cursor Plan Usage, at 16, 24, 32, and 48 px. Hover it for the last successful update and any error. Left-click it for the detail popup. The title area of the popup can be dragged; buttons stay put. The position is saved in settings.ini when the popup is dropped, and restored the next time it opens. If that screen is gone, the popup opens above the tray. Dropping it within 16 device pixels of a work-area edge or corner snaps it there. Right-click the icon for Refresh, Settings, and Exit.
 
-The icons are real notification-area icons, registered under fixed GUIDs, so Windows remembers each one. Drag an icon out of the overflow (the ^ chevron) to keep it visible on the taskbar. There is no separate text label beside the tray. The GUIDs are part of the program: changing them would make Windows treat the icons as new.
+The icon is a real notification-area icon, registered under a fixed GUID, so Windows remembers it. Drag it out of the overflow (the ^ chevron) to keep it visible on the taskbar. There is no separate text label beside the tray, and the icon does not change to show usage or a warning. The GUID is part of the program: changing it would make Windows treat the icon as new. An older build registered a second icon; this build removes that one on startup.
 
-The meter name and the number are drawn with a small pixel font, not Segoe UI. A 16 px notification slot (100% DPI) is too small for antialiased text to show both. The same shapes are scaled to the slot at 20, 24, and 32 px (125%, 150%, and 200% DPI).
-
-The popup, the settings window, and the tray icons follow the Windows app theme. Theme in settings.ini is `system` by default, which reads `AppsUseLightTheme`. `light` and `dark` override that. The choice is read again when the popup opens and when Windows broadcasts `WM_SETTINGCHANGE` with `ImmersiveColorSet`. The windows use Segoe UI Variable when it is installed, otherwise Segoe UI. Text sizes follow the monitor DPI. Corners are rounded. Neither window runs its own timer or animation; the numbers and the reset countdown update when the usage refreshes.
+The popup and the settings window follow the Windows app theme. Theme in settings.ini is `system` by default, which reads `AppsUseLightTheme`. `light` and `dark` override that. The choice is read again when the popup opens and when Windows broadcasts `WM_SETTINGCHANGE` with `ImmersiveColorSet`. The windows use Segoe UI Variable when it is installed, otherwise Segoe UI. Text sizes follow the monitor DPI. Corners are rounded. Neither window runs its own timer or animation; the numbers and the reset countdown update when the usage refreshes.
 
 The popup shows:
 
@@ -30,11 +28,11 @@ The popup shows:
 - the last updated time
 - Refresh, Settings, and Exit
 
-A meter color that would disappear on the popup background is darkened or lightened so the number and the bar stay readable. With the built-in colors, each tray icon uses a light tile in the light theme and a dark tile in the dark theme, and the digits are adjusted so they stay readable on that tile. A custom color, under Advanced colors in Settings, keeps the previous tile choice, which follows how dark the number is. Picking a color is optional.
+A meter color that would disappear on the popup background is darkened or lightened so the number and the bar stay readable. The popup uses the built-in colors. The tray icon stays the logo.
 
 The pace line uses the extension's linear projection (`used / cycle progress × 100`) and the sidebar's 1% floor. Budget alerts still wait until 5%. The wording here is `At this pace: about X% by cycle end`; the extension sidebar says `~X% by cycle end`. Rounding matches: one decimal, and a trailing `.0` is omitted. On-demand spend uses the same formula when on-demand is fixed or unlimited. The extension sidebar does not project on-demand. The last-hour burn rate (`+N%/h`) is not shown; this app does not keep that window.
 
-Each icon is colored from that meter's own percent: the normal color below the warn threshold, yellow at 80%, red at 95%. Those thresholds and colors are configurable. On-demand spend uses the same thresholds for its popup bar and for the once-per-cycle balloon. It does not recolor the CM or OM icons. A balloon is shown once per billing cycle when a threshold is crossed.
+Each meter in the popup is colored from its percent: the normal color below the warn threshold, yellow at 80%, red at 95%. The thresholds are configurable. On-demand spend uses the same thresholds for its popup bar and for the once-per-cycle balloon. The balloon is shown on the logo icon. A balloon is shown once per billing cycle when a threshold is crossed.
 
 ## Settings
 
@@ -47,8 +45,8 @@ Settings are stored in `%APPDATA%\cursor-plan-usage-windows\settings.ini`. The f
 | Start with Windows | off |
 | Theme | `system`. Also `light` or `dark`. System follows `AppsUseLightTheme` and is checked again when the popup opens and on `ImmersiveColorSet`. |
 | Popup position | unset, so the popup opens by the pointer. After a drag, `popup_x` and `popup_y` are screen pixels. A position that misses every monitor is ignored and the popup opens above the tray. |
-| Icon size | medium. Small, medium, and large change how big the digits are inside the icon. The bitmap itself matches the notification slot (16 px at 100% DPI, 20 at 125%, 24 at 150%, 32 at 200%) so Windows does not have to scale it. |
-| Colors | `E8EEF7`, `E6B422`, `E85D4C`. These are the built-in colors and they follow the theme. Settings hides the swatches until Advanced colors is opened. |
+
+Icon text size and icon colors are not settings. Older files may still contain `text_size`, `color_normal`, `color_warn`, and `color_critical`. Those keys are ignored. The popup keeps the built-in colors, adjusted so they stay readable on the theme.
 
 Start with Windows writes a per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value named `CursorPlanUsageWindows`. Turning it off removes that value. No administrator rights are required.
 
@@ -68,7 +66,7 @@ The token stays in memory for that request and is wiped before the function retu
 - The only network traffic is the usage request to `https://api2.cursor.sh` (`GetCurrentPeriodUsage`, and best-effort `GetPlanInfo`). There is no telemetry.
 - Logs in `%APPDATA%\cursor-plan-usage-windows\app.log` are redacted (tokens, sealed blobs, and email addresses).
 - The account email is not shown.
-- These endpoints are unofficial and can change. A bad response leaves the last numbers on the icon and puts a clear error in the tooltip and the popup.
+- These endpoints are unofficial and can change. A bad response leaves the last numbers in the tooltip and the popup and puts a clear error in both.
 
 ## Build
 
@@ -98,16 +96,22 @@ Dependencies are vendored: the SQLite amalgamation and the nlohmann/json single 
 
 ## What was verified where
 
-The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 322 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
+The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 324 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
 
-On this Windows 10 machine the popup and the settings window were opened in the light app theme and the dark app theme. Changing `AppsUseLightTheme` and broadcasting `ImmersiveColorSet` while a window was open repainted it. Color swatches stay behind Advanced colors. The popup title was dragged to the middle of the work area, closed, and opened again at that spot. A drop 8 px inside the bottom-right corner snapped to the corner, and a saved position of -4000,-4000 opened just above the tray. 125% and 150% DPI, and a second monitor, were not part of that check.
+On this Windows 10 machine the popup and the settings window were opened in the light app theme and the dark app theme. Changing `AppsUseLightTheme` and broadcasting `ImmersiveColorSet` while a window was open repainted it. The popup title was dragged to the middle of the work area, closed, and opened again at that spot. A drop 8 px inside the bottom-right corner snapped to the corner, and a saved position of -4000,-4000 opened just above the tray. The logo build showed one icon in the notification area, and dragging the popup wrote `popup_x` and `popup_y`. 125% and 150% DPI, and a second monitor, were not part of that check.
 
 The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
 
-- dragging the CM and OM icons out of the overflow, and the same placement on Windows 11
+- dragging the logo icon out of the overflow, and the same placement on Windows 11
 - DPAPI `CryptUnprotectData` against a real Cursor `Local State`
 - the popup and settings at 125% and 150% DPI
 - the Inno Setup installer and the "start with Windows" registry value
+
+## Related
+
+[Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) is the editor extension this app follows. The tray icon is its logo. The extension's own site is [codykoinabox.github.io/cursor-plan-usage](https://codykoinabox.github.io/cursor-plan-usage/).
+
+This Windows app's site is [codykoinabox.github.io/cursor-plan-usage-windows](https://codykoinabox.github.io/cursor-plan-usage-windows/).
 
 ## License
 

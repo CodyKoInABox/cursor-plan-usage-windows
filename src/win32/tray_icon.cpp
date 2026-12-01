@@ -1,9 +1,7 @@
 #include "tray_icon.hpp"
 
-#include "icon_renderer.hpp"
 #include "log.hpp"
 #include "settings.hpp"
-#include "theme.hpp"
 
 #include <shellapi.h>
 
@@ -17,9 +15,10 @@ constexpr UINT kRefresh = 1;
 constexpr UINT kSettings = 2;
 constexpr UINT kExit = 3;
 
-// Fixed identities. Windows stores the overflow-versus-visible choice per GUID.
-// Replacing either value makes the icon look new, and the user has to place it again.
+// Fixed identity. Windows stores the overflow-versus-visible choice per GUID.
+// Replacing this value makes the icon look new, and the user has to place it again.
 constexpr GUID kCmGuid = {0x8f3c1a62, 0x7e4b, 0x4d95, {0xa1, 0xc6, 0x2b, 0x9e, 0x5f, 0x04, 0xd8, 0x73}};
+// The previous build registered a second icon under this GUID. It is deleted on startup.
 constexpr GUID kOmGuid = {0x1a6e9c40, 0x3d58, 0x4b27, {0x8f, 0x14, 0x6c, 0x0a, 0x2e, 0x7b, 0x5d, 0x91}};
 
 void copyWide(wchar_t* dest, size_t cap, const wchar_t* src) {
@@ -31,19 +30,6 @@ void copyWide(wchar_t* dest, size_t cap, const wchar_t* src) {
     dest[i] = src[i];
   }
   dest[i] = L'\0';
-}
-
-std::wstring digitsFor(const std::string& text, double pct) {
-  if (text == "--") {
-    return L"--";
-  }
-  return std::to_wstring(cpu::jsRound(pct));
-}
-
-bool defaultIconPalette(const cpu::Settings& settings) {
-  const cpu::Settings defaults;
-  return settings.colorNormal == defaults.colorNormal && settings.colorWarn == defaults.colorWarn &&
-         settings.colorCritical == defaults.colorCritical;
 }
 
 int notificationSlot(int dpi) {
@@ -64,12 +50,8 @@ int notificationSlot(int dpi) {
 
 void TrayIcon::create(HINSTANCE instance) {
   instance_ = instance;
-  slots_[0].guid = kCmGuid;
-  slots_[0].id = 1;
-  slots_[0].label = L"CM";
-  slots_[1].guid = kOmGuid;
-  slots_[1].id = 2;
-  slots_[1].label = L"OM";
+  slot_.guid = kCmGuid;
+  slot_.id = 1;
 
   WNDCLASSW message{};
   message.lpfnWndProc = proc;
@@ -78,21 +60,20 @@ void TrayIcon::create(HINSTANCE instance) {
   RegisterClassW(&message);
   hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW, message.lpszClassName, L"Cursor Plan Usage", WS_POPUP, 0, 0, 0,
                           0, nullptr, nullptr, instance, this);
+  forgetPreviousMeterIcon();
 }
 
 void TrayIcon::destroy() {
-  for (Slot& slot : slots_) {
-    if (slot.added && hwnd_) {
-      NOTIFYICONDATAW data{};
-      fill(data, slot);
-      data.uFlags = NIF_GUID;
-      Shell_NotifyIconW(NIM_DELETE, &data);
-      slot.added = false;
-    }
-    if (slot.icon) {
-      DestroyIcon(slot.icon);
-      slot.icon = nullptr;
-    }
+  if (slot_.added && hwnd_) {
+    NOTIFYICONDATAW data{};
+    fill(data, slot_);
+    data.uFlags = NIF_GUID;
+    Shell_NotifyIconW(NIM_DELETE, &data);
+    slot_.added = false;
+  }
+  if (slot_.icon) {
+    DestroyIcon(slot_.icon);
+    slot_.icon = nullptr;
   }
   if (hwnd_) {
     DestroyWindow(hwnd_);
@@ -117,25 +98,27 @@ void TrayIcon::fill(NOTIFYICONDATAW& data, const Slot& slot) const {
   data.uCallbackMessage = kTrayMessage;
 }
 
-COLORREF TrayIcon::colorFor(cpu::AlertLevel level) const {
-  const std::string* hex = &settings_.colorNormal;
-  if (level == cpu::AlertLevel::Warn) {
-    hex = &settings_.colorWarn;
-  } else if (level == cpu::AlertLevel::Critical) {
-    hex = &settings_.colorCritical;
-  }
-  int r = 232;
-  int g = 238;
-  int b = 247;
-  cpu::parseHexColor(*hex, r, g, b);
-  return RGB(r, g, b);
-}
-
 int TrayIcon::iconEdge() const {
   const int dpi = hwnd_ ? dpiFor(hwnd_) : 96;
-  // Draw at the notification slot. A larger bitmap is scaled by Windows and the
-  // pixel font goes soft. Small / medium / large only change the digits inside it.
   return notificationSlot(dpi);
+}
+
+HICON TrayIcon::logoIcon(int edge) const {
+  const int size = edge > 0 ? edge : 16;
+  return static_cast<HICON>(LoadImageW(instance_, MAKEINTRESOURCEW(1), IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
+}
+
+void TrayIcon::forgetPreviousMeterIcon() {
+  if (!hwnd_) {
+    return;
+  }
+  NOTIFYICONDATAW data{};
+  data.cbSize = sizeof(data);
+  data.hWnd = hwnd_;
+  data.uID = 2;
+  data.guidItem = kOmGuid;
+  data.uFlags = NIF_GUID;
+  Shell_NotifyIconW(NIM_DELETE, &data);
 }
 
 void TrayIcon::publish(Slot& slot, bool iconChanged, const std::wstring& tip) {
@@ -152,7 +135,7 @@ void TrayIcon::publish(Slot& slot, bool iconChanged, const std::wstring& tip) {
       // A previous run can leave the GUID registered after a crash.
       Shell_NotifyIconW(NIM_DELETE, &data);
       if (!Shell_NotifyIconW(NIM_ADD, &data)) {
-        cpu::logError(slot.id == 1 ? "could not add the CM tray icon" : "could not add the OM tray icon");
+        cpu::logError("could not add the tray icon");
         return;
       }
     }
@@ -184,52 +167,30 @@ void TrayIcon::update(const cpu::PopupModel& model, const std::string& tooltip, 
     return;
   }
 
-  const std::wstring numbers[2] = {digitsFor(model.cmText, model.cmPct), digitsFor(model.omText, model.omPct)};
-  const cpu::AlertLevel levels[2] = {
-      model.cmText == "--" ? cpu::AlertLevel::Normal
-                           : cpu::levelFor(model.cmPct, 0, std::nullopt, settings.warnThreshold,
-                                           settings.criticalThreshold),
-      model.omText == "--" ? cpu::AlertLevel::Normal
-                           : cpu::levelFor(0, model.omPct, std::nullopt, settings.warnThreshold,
-                                           settings.criticalThreshold),
-  };
   const int edge = iconEdge();
   lastEdge_ = edge;
-  const bool lightTheme = resolvedLightTheme(settings.theme);
-  // Built-in colors pick a light tile in the light theme and a dark tile in the dark
-  // theme, so the digits stay readable without a manual color. A custom palette keeps
-  // the old tile choice, which follows the number color.
-  const int tile = defaultIconPalette(settings) ? (lightTheme ? 1 : 0) : -1;
-  const std::wstring colorKey = widen(settings.colorNormal) + L"|" + widen(settings.colorWarn) + L"|" +
-                                widen(settings.colorCritical);
-  for (int i = 0; i < 2; ++i) {
-    Slot& slot = slots_[i];
-    const std::wstring key = numbers[i] + L"|" + std::to_wstring(static_cast<int>(levels[i])) + L"|" + colorKey +
-                             L"|" + widen(settings.textSize) + L"|" + std::to_wstring(edge) + L"|" +
-                             std::to_wstring(tile);
-    const bool visualChanged = key != slot.renderKey;
-    if (visualChanged) {
-      HICON next = renderMetricIcon(slot.label, numbers[i], colorFor(levels[i]), edge,
-                                   cpu::iconGlyphBias(settings_.textSize), tile);
-      if (next) {
-        if (slot.icon) {
-          DestroyIcon(slot.icon);
-        }
-        slot.icon = next;
-        slot.renderKey = key;
+  const std::wstring key = L"logo|" + std::to_wstring(edge);
+  const bool visualChanged = key != slot_.renderKey;
+  if (visualChanged) {
+    HICON next = logoIcon(edge);
+    if (next) {
+      if (slot_.icon) {
+        DestroyIcon(slot_.icon);
       }
+      slot_.icon = next;
+      slot_.renderKey = key;
     }
-    publish(slot, visualChanged && slot.icon != nullptr, tooltip_);
   }
+  publish(slot_, visualChanged && slot_.icon != nullptr, tooltip_);
   posting_ = false;
 }
 
 void TrayIcon::showBalloon(const std::wstring& message) {
-  if (!slots_[0].added) {
+  if (!slot_.added) {
     return;
   }
   NOTIFYICONDATAW data{};
-  fill(data, slots_[0]);
+  fill(data, slot_);
   data.uFlags = NIF_INFO | NIF_GUID;
   data.dwInfoFlags = NIIF_WARNING;
   copyWide(data.szInfoTitle, sizeof(data.szInfoTitle) / sizeof(data.szInfoTitle[0]), L"Cursor Plan Usage");
@@ -323,11 +284,6 @@ LRESULT TrayIcon::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED:
       if (hasModel_ && !posting_ && iconEdge() != lastEdge_) {
-        update(model_, tooltipSource_, settings_);
-      }
-      return 0;
-    case WM_SETTINGCHANGE:
-      if (immersiveColorSet(wparam, lparam) && hasModel_ && !posting_) {
         update(model_, tooltipSource_, settings_);
       }
       return 0;

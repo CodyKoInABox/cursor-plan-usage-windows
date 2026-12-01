@@ -507,8 +507,6 @@ void testJwtRedactPathsSettings() {
   settings.criticalThreshold = 80;
   settings.startWithWindows = true;
   settings.theme = "DARK";
-  settings.textSize = "LARGE";
-  settings.colorNormal = "#112233";
   settings.apiBaseUrl = "http://evil.example/";
   const auto path = (tmp / "settings.ini").string();
   cpu::saveSettings(path, settings);
@@ -521,9 +519,11 @@ void testJwtRedactPathsSettings() {
   EXPECT(loaded.criticalThreshold == 95);
   EXPECT(loaded.startWithWindows);
   EXPECT_EQ(loaded.theme, "dark");
-  EXPECT_EQ(loaded.textSize, "large");
-  EXPECT_EQ(loaded.colorNormal, "112233");
+  EXPECT_EQ(loaded.textSize, "medium");
+  EXPECT_EQ(loaded.colorNormal, "E8EEF7");
   EXPECT_EQ(loaded.apiBaseUrl, "https://api2.cursor.sh");
+  EXPECT(readFile(path).find("text_size") == std::string::npos);
+  EXPECT(readFile(path).find("color_normal") == std::string::npos);
   EXPECT(readFile(path).find(kJwt) != std::string::npos);
   EXPECT(!loaded.hasPopupPosition);
   EXPECT(readFile(path).find("popup_x") == std::string::npos);
