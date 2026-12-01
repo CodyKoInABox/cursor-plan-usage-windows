@@ -1,8 +1,8 @@
 #pragma once
 
 #include "present.hpp"
+#include "theme.hpp"
 #include "types.hpp"
-#include "win_text.hpp"
 
 #include <functional>
 
@@ -10,7 +10,6 @@ namespace cpu::win {
 
 class PopupWindow {
  public:
-  using PullModel = std::function<cpu::PopupModel()>;
   using Action = std::function<void()>;
 
   void create(HINSTANCE instance, HWND owner);
@@ -19,29 +18,40 @@ class PopupWindow {
   void hide();
   bool visible() const;
   void setActions(Action refresh, Action settings, Action exit);
-  void setPull(PullModel pull);
 
  private:
+  struct Layout {
+    int width = 0;
+    int height = 0;
+    RECT refresh{};
+    RECT settings{};
+    RECT exit{};
+  };
+
   static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
   LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
-  void layout();
-  void paint(HDC dc);
+  void relayout(bool keepOrigin);
+  Layout place(HDC dc, bool draw);
+  void ensureBuffer(int width, int height);
+  int hitButton(POINT pt) const;
+  COLORREF meterColor(cpu::AlertLevel level) const;
 
   HINSTANCE instance_ = nullptr;
   HWND hwnd_ = nullptr;
-  HWND owner_ = nullptr;
-  HWND refresh_ = nullptr;
-  HWND settingsButton_ = nullptr;
-  HWND exit_ = nullptr;
-  HFONT font_ = nullptr;
-  HFONT titleFont_ = nullptr;
+  Theme theme_;
+  Layout layout_{};
   cpu::PopupModel model_;
   cpu::Settings settings_;
   Action onRefresh_;
   Action onSettings_;
   Action onExit_;
-  PullModel pull_;
-  int dpi_ = 96;
+  HDC bufferDc_ = nullptr;
+  HBITMAP buffer_ = nullptr;
+  HGDIOBJ bufferStock_ = nullptr;
+  int bufferW_ = 0;
+  int bufferH_ = 0;
+  int hot_ = 0;
+  bool tracking_ = false;
 };
 
 }  // namespace cpu::win

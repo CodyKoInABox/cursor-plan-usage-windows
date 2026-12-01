@@ -89,6 +89,7 @@ if(WIN32)
     src/win32/dpapi.cpp
     src/win32/winhttp_client.cpp
     src/win32/icon_renderer.cpp
+    src/win32/theme.cpp
     src/win32/popup_window.cpp
     src/win32/settings_dialog.cpp
     src/win32/autostart.cpp

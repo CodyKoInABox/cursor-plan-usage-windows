@@ -18,13 +18,17 @@ The icons are real notification-area icons, registered under fixed GUIDs, so Win
 
 The meter name and the number are drawn with a small pixel font, not Segoe UI. A 16 px notification slot (100% DPI) is too small for antialiased text to show both. The same shapes are scaled to the slot at 20, 24, and 32 px (125%, 150%, and 200% DPI).
 
+The popup and the settings window follow the Windows app theme, light or dark, and use Segoe UI Variable when it is installed, otherwise Segoe UI. Text sizes follow the monitor DPI. Corners are rounded. Neither window runs its own timer or animation; the numbers and the reset countdown update when the usage refreshes.
+
 The popup shows:
 
-- CM % and OM %
+- CM and OM as the large numbers, each with a progress bar
 - billing-cycle progress, the cycle end date, and the reset countdown
 - on-demand spend against the cap (`$3.40 / $20.00`), or `Off` when on-demand is disabled
 - the last updated time
 - Refresh, Settings, and Exit
+
+A meter color that would disappear on the popup background is darkened or lightened so the number and the bar stay readable. The tray icons keep the configured color as-is.
 
 Each icon is colored from that meter's own percent: the normal color below the warn threshold, yellow at 80%, red at 95%. Those thresholds and colors are configurable. On-demand spend uses the same thresholds for its popup bar and for the once-per-cycle balloon. It does not recolor the CM or OM icons. A balloon is shown once per billing cycle when a threshold is crossed.
 
@@ -90,11 +94,11 @@ Dependencies are vendored: the SQLite amalgamation and the nlohmann/json single 
 
 The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 282 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
 
-The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. Neither binary was launched. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
+The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
 
 - dragging the CM and OM icons out of the overflow, and the same placement on Windows 11
 - DPAPI `CryptUnprotectData` against a real Cursor `Local State`
-- popup and settings painting
+- the popup and settings in a dark app theme, and at 125% and 150% DPI
 - the Inno Setup installer and the "start with Windows" registry value
 
 ## License

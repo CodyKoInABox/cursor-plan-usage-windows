@@ -2,75 +2,73 @@
 
 #include "settings.hpp"
 
+#include <windowsx.h>
+
 #include <algorithm>
+#include <string>
 
 namespace cpu::win {
 namespace {
 
-constexpr int kRefresh = 4101;
-constexpr int kSettings = 4102;
-constexpr int kExit = 4103;
-constexpr UINT_PTR kTick = 1;
+constexpr int kRefresh = 1;
+constexpr int kSettings = 2;
+constexpr int kExit = 3;
 
-COLORREF colorFor(cpu::AlertLevel level, const cpu::Settings& settings) {
-  const std::string* hex = &settings.colorNormal;
-  if (level == cpu::AlertLevel::Warn) {
-    hex = &settings.colorWarn;
-  } else if (level == cpu::AlertLevel::Critical) {
-    hex = &settings.colorCritical;
-  }
-  int r = 232;
-  int g = 238;
-  int b = 247;
-  cpu::parseHexColor(*hex, r, g, b);
-  return RGB(r, g, b);
+void textLine(HDC dc, HFONT font, COLORREF color, const std::wstring& text, RECT rc, UINT format) {
+  HGDIOBJ old = SelectObject(dc, font);
+  SetTextColor(dc, color);
+  DrawTextW(dc, text.c_str(), -1, &rc, format | DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+  SelectObject(dc, old);
 }
 
-void drawBar(HDC dc, RECT bar, double pct, COLORREF fill) {
-  HBRUSH track = CreateSolidBrush(RGB(55, 58, 64));
-  FillRect(dc, &bar, track);
-  DeleteObject(track);
-  const int width = bar.right - bar.left;
-  int fillW = static_cast<int>(width * std::clamp(pct, 0.0, 100.0) / 100.0);
-  if (pct > 0 && fillW < 2) {
-    fillW = 2;
+int wrappedHeight(HDC dc, HFONT font, const std::wstring& text, int width) {
+  if (text.empty() || width < 1) {
+    return 0;
   }
-  RECT done = bar;
-  done.right = done.left + fillW;
-  HBRUSH brush = CreateSolidBrush(fill);
-  FillRect(dc, &done, brush);
-  DeleteObject(brush);
+  RECT rc{0, 0, width, 0};
+  HGDIOBJ old = SelectObject(dc, font);
+  DrawTextW(dc, text.c_str(), -1, &rc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+  SelectObject(dc, old);
+  return rc.bottom - rc.top;
+}
+
+void wrappedText(HDC dc, HFONT font, COLORREF color, const std::wstring& text, RECT rc) {
+  HGDIOBJ old = SelectObject(dc, font);
+  SetTextColor(dc, color);
+  DrawTextW(dc, text.c_str(), -1, &rc, DT_WORDBREAK | DT_NOPREFIX);
+  SelectObject(dc, old);
 }
 
 }  // namespace
 
 void PopupWindow::create(HINSTANCE instance, HWND owner) {
   instance_ = instance;
-  owner_ = owner;
   WNDCLASSW wc{};
   wc.lpfnWndProc = proc;
   wc.hInstance = instance;
   wc.lpszClassName = L"CursorPlanUsagePopup";
   wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-  wc.hbrBackground = CreateSolidBrush(RGB(32, 33, 36));
   RegisterClassW(&wc);
-  hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, wc.lpszClassName, L"Cursor Plan Usage",
-                          WS_POPUP | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT, CW_USEDEFAULT, 420, 520,
-                          owner, nullptr, instance, this);
+  hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, wc.lpszClassName, L"Cursor Plan Usage", WS_POPUP,
+                          0, 0, 0, 0, owner, nullptr, instance, this);
 }
 
 void PopupWindow::destroy() {
+  if (bufferDc_ && bufferStock_) {
+    SelectObject(bufferDc_, bufferStock_);
+  }
+  if (buffer_) {
+    DeleteObject(buffer_);
+    buffer_ = nullptr;
+  }
+  if (bufferDc_) {
+    DeleteDC(bufferDc_);
+    bufferDc_ = nullptr;
+  }
+  theme_.destroy();
   if (hwnd_) {
     DestroyWindow(hwnd_);
     hwnd_ = nullptr;
-  }
-  if (font_) {
-    DeleteObject(font_);
-    font_ = nullptr;
-  }
-  if (titleFont_) {
-    DeleteObject(titleFont_);
-    titleFont_ = nullptr;
   }
 }
 
@@ -80,16 +78,12 @@ void PopupWindow::setActions(Action refresh, Action settings, Action exit) {
   onExit_ = std::move(exit);
 }
 
-void PopupWindow::setPull(PullModel pull) { pull_ = std::move(pull); }
-
 bool PopupWindow::visible() const { return hwnd_ && IsWindowVisible(hwnd_); }
 
 void PopupWindow::hide() {
-  if (!hwnd_) {
-    return;
+  if (hwnd_) {
+    ShowWindow(hwnd_, SW_HIDE);
   }
-  KillTimer(hwnd_, kTick);
-  ShowWindow(hwnd_, SW_HIDE);
 }
 
 void PopupWindow::show(const cpu::PopupModel& model, const cpu::Settings& settings) {
@@ -98,160 +92,299 @@ void PopupWindow::show(const cpu::PopupModel& model, const cpu::Settings& settin
   }
   model_ = model;
   settings_ = settings;
-  if (!IsWindowVisible(hwnd_)) {
-    layout();
+  const bool keep = IsWindowVisible(hwnd_) == TRUE;
+  relayout(keep);
+  if (!keep) {
     ShowWindow(hwnd_, SW_SHOWNA);
-    SetTimer(hwnd_, kTick, 30000, nullptr);
   }
   InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void PopupWindow::layout() {
-  dpi_ = dpiFor(hwnd_);
-  const int width = scale(400, dpi_);
-  const int height = scale(560, dpi_);
-  RECT work{};
-  SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-  POINT cursor{};
-  GetCursorPos(&cursor);
-  int originX = cursor.x - width / 2;
-  int originY = cursor.y - height - scale(12, dpi_);
-  if (originY < work.top) {
-    originY = cursor.y + scale(16, dpi_);
+COLORREF PopupWindow::meterColor(cpu::AlertLevel level) const {
+  const std::string* hex = &settings_.colorNormal;
+  if (level == cpu::AlertLevel::Warn) {
+    hex = &settings_.colorWarn;
+  } else if (level == cpu::AlertLevel::Critical) {
+    hex = &settings_.colorCritical;
   }
-  if (originX < work.left) {
-    originX = work.left;
-  }
-  if (originX + width > work.right) {
-    originX = work.right - width;
-  }
-  SetWindowPos(hwnd_, HWND_TOPMOST, originX, originY, width, height, SWP_NOACTIVATE);
-
-  if (font_) {
-    DeleteObject(font_);
-  }
-  if (titleFont_) {
-    DeleteObject(titleFont_);
-  }
-  font_ = CreateFontW(-scale(15, dpi_), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                      OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                      DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-  titleFont_ = CreateFontW(-scale(18, dpi_), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                           DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-
-  RECT client{};
-  GetClientRect(hwnd_, &client);
-  const int buttonW = scale(96, dpi_);
-  const int buttonH = scale(28, dpi_);
-  const int gap = scale(8, dpi_);
-  const int yb = client.bottom - buttonH - scale(14, dpi_);
-  int x = scale(16, dpi_);
-  auto place = [&](HWND& button, const wchar_t* label, int id) {
-    if (!button) {
-      button = CreateWindowExW(0, L"BUTTON", label, WS_CHILD | WS_VISIBLE | WS_TABSTOP, x, yb, buttonW,
-                               buttonH, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-                               instance_, nullptr);
-    } else {
-      SetWindowPos(button, nullptr, x, yb, buttonW, buttonH, SWP_NOZORDER);
-    }
-    SendMessageW(button, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
-    x += buttonW + gap;
-  };
-  place(refresh_, L"Refresh", kRefresh);
-  place(settingsButton_, L"Settings", kSettings);
-  place(exit_, L"Exit", kExit);
+  int r = 232;
+  int g = 238;
+  int b = 247;
+  cpu::parseHexColor(*hex, r, g, b);
+  return readableOn(RGB(r, g, b), theme_.window);
 }
 
-void PopupWindow::paint(HDC dc) {
-  RECT client{};
-  GetClientRect(hwnd_, &client);
-  HBRUSH bg = CreateSolidBrush(RGB(32, 33, 36));
-  FillRect(dc, &client, bg);
-  DeleteObject(bg);
-  SetBkMode(dc, TRANSPARENT);
+void PopupWindow::ensureBuffer(int width, int height) {
+  if (width < 1 || height < 1) {
+    return;
+  }
+  if (!bufferDc_) {
+    bufferDc_ = CreateCompatibleDC(nullptr);
+  }
+  if (buffer_ && bufferW_ == width && bufferH_ == height) {
+    return;
+  }
+  HDC screen = GetDC(hwnd_);
+  HBITMAP next = CreateCompatibleBitmap(screen, width, height);
+  ReleaseDC(hwnd_, screen);
+  if (!next) {
+    return;
+  }
+  if (buffer_) {
+    SelectObject(bufferDc_, bufferStock_);
+    DeleteObject(buffer_);
+    bufferStock_ = nullptr;
+  }
+  bufferStock_ = SelectObject(bufferDc_, next);
+  buffer_ = next;
+  bufferW_ = width;
+  bufferH_ = height;
+}
 
-  const int pad = scale(16, dpi_);
+int PopupWindow::hitButton(POINT pt) const {
+  if (PtInRect(&layout_.refresh, pt)) {
+    return kRefresh;
+  }
+  if (PtInRect(&layout_.settings, pt)) {
+    return kSettings;
+  }
+  if (PtInRect(&layout_.exit, pt)) {
+    return kExit;
+  }
+  return 0;
+}
+
+void PopupWindow::relayout(bool keepOrigin) {
+  theme_.update(hwnd_);
+  HDC dc = GetDC(hwnd_);
+  layout_ = place(dc, false);
+  ReleaseDC(hwnd_, dc);
+
+  RECT current{};
+  GetWindowRect(hwnd_, &current);
+  int originX = current.left;
+  int originY = current.top;
+  if (!keepOrigin) {
+    RECT work{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    originX = cursor.x - layout_.width / 2;
+    originY = cursor.y - layout_.height - scale(12, theme_.dpi);
+    if (originY < work.top) {
+      originY = cursor.y + scale(16, theme_.dpi);
+    }
+    if (originX < work.left) {
+      originX = work.left;
+    }
+    if (originX + layout_.width > work.right) {
+      originX = work.right - layout_.width;
+    }
+    if (originY + layout_.height > work.bottom) {
+      originY = work.bottom - layout_.height;
+    }
+  }
+  SetWindowPos(hwnd_, HWND_TOPMOST, originX, originY, layout_.width, layout_.height, SWP_NOACTIVATE);
+  roundWindow(hwnd_, scale(14, theme_.dpi));
+}
+
+PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
+  Layout hit;
+  const int dpi = theme_.dpi;
+  const int width = scale(400, dpi);
+  const int pad = scale(20, dpi);
+  hit.width = width;
+  if (draw) {
+    SetBkMode(dc, TRANSPARENT);
+  }
+
   int y = pad;
-  auto textOut = [&](HFONT font, COLORREF color, const std::wstring& text, int height) {
-    HGDIOBJ old = SelectObject(dc, font);
-    SetTextColor(dc, color);
-    RECT rc{pad, y, client.right - pad, y + height};
-    DrawTextW(dc, text.c_str(), -1, &rc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-    SelectObject(dc, old);
-    y += height;
+  std::wstring headline = widen(model_.title);
+  std::wstring eyebrow = L"Cursor Plan Usage";
+  const auto dash = headline.find(L" \u2014 ");
+  if (dash != std::wstring::npos) {
+    eyebrow = headline.substr(0, dash);
+    headline = headline.substr(dash + 3);
+  }
+  if (draw) {
+    RECT rc{pad, y, width - pad, y + scale(16, dpi)};
+    textLine(dc, theme_.small, theme_.muted, eyebrow, rc, DT_LEFT);
+  }
+  y += scale(18, dpi);
+  if (draw) {
+    RECT rc{pad, y, width - pad, y + scale(22, dpi)};
+    textLine(dc, theme_.title, theme_.text, headline, rc, DT_LEFT);
+  }
+  y += scale(28, dpi);
+
+  const int colGap = scale(16, dpi);
+  const int colW = (width - pad * 2 - colGap) / 2;
+  auto meter = [&](int x, const wchar_t* label, const std::wstring& value, double pct, cpu::AlertLevel level) {
+    const COLORREF color = meterColor(level);
+    if (draw) {
+      RECT labelRc{x, y, x + colW, y + scale(16, dpi)};
+      textLine(dc, theme_.small, theme_.muted, label, labelRc, DT_LEFT);
+      RECT valueRc{x, y + scale(16, dpi), x + colW, y + scale(50, dpi)};
+      textLine(dc, theme_.hero, color, value, valueRc, DT_LEFT);
+      RECT bar{x, y + scale(54, dpi), x + colW, y + scale(60, dpi)};
+      const int radius = scale(6, dpi);
+      paintRoundRect(dc, bar, radius, theme_.trackBrush);
+      const int span = bar.right - bar.left;
+      int fillW = static_cast<int>(span * std::clamp(pct, 0.0, 100.0) / 100.0);
+      if (pct > 0 && fillW < scale(3, dpi)) {
+        fillW = scale(3, dpi);
+      }
+      if (fillW > 0) {
+        RECT done = bar;
+        done.right = done.left + fillW;
+        HBRUSH fill = CreateSolidBrush(color);
+        paintRoundRect(dc, done, radius, fill);
+        DeleteObject(fill);
+      }
+    }
+  };
+  const auto cmLevel = cpu::levelFor(model_.cmPct, 0, std::nullopt, settings_.warnThreshold, settings_.criticalThreshold);
+  const auto omLevel = cpu::levelFor(0, model_.omPct, std::nullopt, settings_.warnThreshold, settings_.criticalThreshold);
+  meter(pad, L"Cursor Models", widen(model_.cmText), model_.cmText == "--" ? 0 : model_.cmPct, cmLevel);
+  meter(pad + colW + colGap, L"Other Models", widen(model_.omText), model_.omText == "--" ? 0 : model_.omPct, omLevel);
+  y += scale(72, dpi);
+
+  auto sectionLabel = [&](const wchar_t* label, const std::wstring& value) {
+    if (!draw) {
+      return;
+    }
+    RECT rc{pad, y, width - pad, y + scale(18, dpi)};
+    textLine(dc, theme_.small, theme_.muted, label, rc, DT_LEFT);
+    if (!value.empty()) {
+      textLine(dc, theme_.body, theme_.text, value, rc, DT_RIGHT);
+    }
   };
 
-  textOut(titleFont_, RGB(232, 234, 237), widen(model_.title), scale(28, dpi_));
-  y += scale(6, dpi_);
-
-  auto meter = [&](const wchar_t* label, const std::string& value, double pct, cpu::AlertLevel level) {
-    HGDIOBJ old = SelectObject(dc, font_);
-    SetTextColor(dc, RGB(232, 234, 237));
-    RECT row{pad, y, client.right - pad, y + scale(22, dpi_)};
-    DrawTextW(dc, label, -1, &row, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    const std::wstring valueW = widen(value);
-    DrawTextW(dc, valueW.c_str(), -1, &row, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    SelectObject(dc, old);
-    y += scale(22, dpi_);
-    RECT bar{pad, y, client.right - pad, y + scale(8, dpi_)};
-    drawBar(dc, bar, pct, colorFor(level, settings_));
-    y += scale(16, dpi_);
-  };
-
-  const auto cmLevel = cpu::levelFor(model_.cmPct, 0, std::nullopt, settings_.warnThreshold,
-                                     settings_.criticalThreshold);
-  const auto omLevel = cpu::levelFor(0, model_.omPct, std::nullopt, settings_.warnThreshold,
-                                     settings_.criticalThreshold);
-  meter(L"Cursor Models", model_.cmText, model_.cmPct, cmLevel);
-  meter(L"Other Models", model_.omText, model_.omPct, omLevel);
-
-  textOut(font_, RGB(154, 160, 166), L"Billing cycle", scale(20, dpi_));
+  std::wstring cycleValue;
   if (model_.hasCycle) {
-    RECT bar{pad, y, client.right - pad, y + scale(8, dpi_)};
-    drawBar(dc, bar, model_.cyclePct, RGB(122, 162, 247));
-    y += scale(14, dpi_);
+    cycleValue = std::to_wstring(cpu::jsRound(model_.cyclePct)) + L"%";
+  }
+  sectionLabel(L"Billing cycle", cycleValue);
+  y += scale(20, dpi);
+  if (model_.hasCycle) {
+    if (draw) {
+      RECT bar{pad, y, width - pad, y + scale(6, dpi)};
+      const int radius = scale(6, dpi);
+      paintRoundRect(dc, bar, radius, theme_.trackBrush);
+      const int span = bar.right - bar.left;
+      int fillW = static_cast<int>(span * std::clamp(model_.cyclePct, 0.0, 100.0) / 100.0);
+      if (model_.cyclePct > 0 && fillW < 2) {
+        fillW = 2;
+      }
+      if (fillW > 0) {
+        RECT done = bar;
+        done.right = done.left + fillW;
+        HBRUSH fill = CreateSolidBrush(readableOn(RGB(90, 132, 214), theme_.window));
+        paintRoundRect(dc, done, radius, fill);
+        DeleteObject(fill);
+      }
+    }
+    y += scale(12, dpi);
   }
   std::wstring cycle = widen(model_.cycleEnd);
   if (!model_.countdown.empty()) {
-    cycle += L"  ·  ";
+    if (!cycle.empty()) {
+      cycle += L"  ·  ";
+    }
     cycle += widen(model_.countdown);
   }
-  if (model_.hasCycle) {
-    cycle = std::to_wstring(cpu::jsRound(model_.cyclePct)) + L"%   " + cycle;
+  if (draw) {
+    RECT rc{pad, y, width - pad, y + scale(20, dpi)};
+    textLine(dc, theme_.body, theme_.text, cycle, rc, DT_LEFT);
   }
-  textOut(font_, RGB(232, 234, 237), cycle, scale(22, dpi_));
-  y += scale(8, dpi_);
+  y += scale(28, dpi);
 
-  textOut(font_, RGB(154, 160, 166), L"On-demand", scale(20, dpi_));
-  textOut(font_, RGB(232, 234, 237), widen(model_.onDemandHeadline), scale(22, dpi_));
-  if (model_.onDemandBar) {
-    RECT bar{pad, y, client.right - pad, y + scale(8, dpi_)};
-    drawBar(dc, bar, model_.onDemandPct,
-            colorFor(cpu::levelFor(0, 0, model_.onDemandPct, settings_.warnThreshold,
-                                   settings_.criticalThreshold),
-                     settings_));
-    y += scale(14, dpi_);
+  sectionLabel(L"On-demand", L"");
+  y += scale(18, dpi);
+  if (draw) {
+    RECT rc{pad, y, width - pad, y + scale(22, dpi)};
+    textLine(dc, theme_.title, theme_.text, widen(model_.onDemandHeadline), rc, DT_LEFT);
   }
+  y += scale(24, dpi);
   if (!model_.onDemandDetail.empty()) {
-    textOut(font_, RGB(154, 160, 166), widen(model_.onDemandDetail), scale(20, dpi_));
+    if (draw) {
+      RECT rc{pad, y, width - pad, y + scale(18, dpi)};
+      textLine(dc, theme_.small, theme_.muted, widen(model_.onDemandDetail), rc, DT_LEFT);
+    }
+    y += scale(20, dpi);
   }
-  y += scale(8, dpi_);
+  if (model_.onDemandBar) {
+    const auto odLevel = cpu::levelFor(0, 0, model_.onDemandPct, settings_.warnThreshold, settings_.criticalThreshold);
+    if (draw) {
+      RECT bar{pad, y, width - pad, y + scale(6, dpi)};
+      const int radius = scale(6, dpi);
+      paintRoundRect(dc, bar, radius, theme_.trackBrush);
+      const COLORREF color = meterColor(odLevel);
+      const int span = bar.right - bar.left;
+      int fillW = static_cast<int>(span * std::clamp(model_.onDemandPct, 0.0, 100.0) / 100.0);
+      if (model_.onDemandPct > 0 && fillW < 2) {
+        fillW = 2;
+      }
+      if (fillW > 0) {
+        RECT done = bar;
+        done.right = done.left + fillW;
+        HBRUSH fill = CreateSolidBrush(color);
+        paintRoundRect(dc, done, radius, fill);
+        DeleteObject(fill);
+      }
+    }
+    y += scale(14, dpi);
+  }
+  y += scale(6, dpi);
 
-  std::wstring updated = L"Last updated  ";
+  std::wstring updated = L"Updated  ";
   updated += model_.updated.empty() ? L"never" : widen(model_.updated);
-  textOut(font_, RGB(154, 160, 166), updated, scale(20, dpi_));
+  if (draw) {
+    RECT rc{pad, y, width - pad, y + scale(18, dpi)};
+    textLine(dc, theme_.small, theme_.muted, updated, rc, DT_LEFT);
+  }
+  y += scale(22, dpi);
+
+  const int textW = width - pad * 2;
   if (!model_.tokenWarning.empty()) {
-    textOut(font_, RGB(230, 180, 34), widen(model_.tokenWarning), scale(36, dpi_));
+    const int h = std::max(scale(18, dpi), wrappedHeight(dc, theme_.body, widen(model_.tokenWarning), textW));
+    if (draw) {
+      RECT rc{pad, y, width - pad, y + h};
+      wrappedText(dc, theme_.body, readableOn(RGB(176, 122, 16), theme_.window), widen(model_.tokenWarning), rc);
+    }
+    y += h + scale(8, dpi);
   }
   if (!model_.error.empty()) {
-    HGDIOBJ old = SelectObject(dc, font_);
-    SetTextColor(dc, RGB(232, 93, 76));
-    RECT rc{pad, y, client.right - pad, client.bottom - scale(52, dpi_)};
-    DrawTextW(dc, widen(model_.error).c_str(), -1, &rc,
-              DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
-    SelectObject(dc, old);
+    const int h = std::max(scale(18, dpi), wrappedHeight(dc, theme_.body, widen(model_.error), textW));
+    if (draw) {
+      RECT rc{pad, y, width - pad, y + h};
+      wrappedText(dc, theme_.body, readableOn(RGB(196, 62, 48), theme_.window), widen(model_.error), rc);
+    }
+    y += h + scale(8, dpi);
   }
+
+  y += scale(8, dpi);
+  const int buttonH = scale(34, dpi);
+  const int buttonGap = scale(8, dpi);
+  const int buttonW = (width - pad * 2 - buttonGap * 2) / 3;
+  hit.refresh = RECT{pad, y, pad + buttonW, y + buttonH};
+  hit.settings = RECT{pad + buttonW + buttonGap, y, pad + buttonW * 2 + buttonGap, y + buttonH};
+  hit.exit = RECT{pad + (buttonW + buttonGap) * 2, y, pad + buttonW * 3 + buttonGap * 2, y + buttonH};
+  if (draw) {
+    auto button = [&](const RECT& rc, const wchar_t* label, int id) {
+      const bool hot = hot_ == id;
+      paintRoundRect(dc, rc, scale(8, dpi), hot ? theme_.buttonHotBrush : theme_.buttonBrush);
+      textLine(dc, theme_.body, theme_.text, label, rc, DT_CENTER);
+    };
+    button(hit.refresh, L"Refresh", kRefresh);
+    button(hit.settings, L"Settings", kSettings);
+    button(hit.exit, L"Exit", kExit);
+    RECT frame{0, 0, width, y + buttonH + pad};
+    strokeRoundRect(dc, frame, scale(14, dpi), theme_.linePen);
+  }
+  y += buttonH + pad;
+  hit.height = y;
+  return hit;
 }
 
 LRESULT CALLBACK PopupWindow::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -277,37 +410,64 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case WM_PAINT: {
       PAINTSTRUCT ps{};
       HDC dc = BeginPaint(hwnd, &ps);
-      paint(dc);
+      RECT client{};
+      GetClientRect(hwnd, &client);
+      const int width = client.right - client.left;
+      const int height = client.bottom - client.top;
+      ensureBuffer(width, height);
+      if (bufferDc_ && buffer_) {
+        RECT all{0, 0, width, height};
+        FillRect(bufferDc_, &all, theme_.windowBrush);
+        layout_ = place(bufferDc_, true);
+        BitBlt(dc, 0, 0, width, height, bufferDc_, 0, 0, SRCCOPY);
+      }
       EndPaint(hwnd, &ps);
       return 0;
     }
-    case WM_TIMER:
-      if (wparam == kTick && pull_ && IsWindowVisible(hwnd)) {
-        model_ = pull_();
+    case WM_MOUSEMOVE: {
+      POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      const int hot = hitButton(pt);
+      if (hot != hot_) {
+        hot_ = hot;
+        InvalidateRect(hwnd, nullptr, FALSE);
+      }
+      if (!tracking_) {
+        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hwnd, 0};
+        TrackMouseEvent(&track);
+        tracking_ = true;
+      }
+      return 0;
+    }
+    case WM_MOUSELEAVE:
+      tracking_ = false;
+      if (hot_ != 0) {
+        hot_ = 0;
         InvalidateRect(hwnd, nullptr, FALSE);
       }
       return 0;
-    case WM_COMMAND:
-      switch (LOWORD(wparam)) {
+    case WM_LBUTTONUP: {
+      POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      switch (hitButton(pt)) {
         case kRefresh:
           if (onRefresh_) {
             onRefresh_();
           }
-          return 0;
+          break;
         case kSettings:
           if (onSettings_) {
             onSettings_();
           }
-          return 0;
+          break;
         case kExit:
           if (onExit_) {
             onExit_();
           }
-          return 0;
+          break;
         default:
           break;
       }
-      break;
+      return 0;
+    }
     case WM_KEYDOWN:
       if (wparam == VK_ESCAPE) {
         hide();
@@ -318,8 +478,11 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
       hide();
       return 0;
     case WM_DPICHANGED:
-      layout();
-      InvalidateRect(hwnd, nullptr, TRUE);
+    case WM_SETTINGCHANGE:
+      if (IsWindowVisible(hwnd)) {
+        relayout(true);
+        InvalidateRect(hwnd, nullptr, FALSE);
+      }
       return 0;
     default:
       break;

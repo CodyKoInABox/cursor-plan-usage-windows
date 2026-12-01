@@ -280,7 +280,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   });
   app.popup.setActions([&] { app.request(true); }, [&] { app.settingsDialog.show(app.tracker.settings()); },
                        [&] { app.shutdown(); });
-  app.popup.setPull([&] { return app.tracker.popup(nowMs()); });
   app.settingsDialog.setSaved([&](const cpu::Settings& next) { app.onSettingsSaved(next); });
 
   app.refreshUi();
