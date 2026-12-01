@@ -110,7 +110,6 @@ code {
   padding: 0.1em 0.35em;
   border-radius: 0.3rem;
   background: color-mix(in srgb, var(--fg) 8%, transparent);
-  overflow-wrap: anywhere;
 }
 
 .skip-link {
@@ -601,6 +600,7 @@ code {
 
 .cmd-table td:first-child code {
   color: var(--fg);
+  white-space: nowrap;
 }
 
 .swatch {
