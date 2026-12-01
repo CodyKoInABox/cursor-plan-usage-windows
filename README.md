@@ -12,7 +12,7 @@ You can also copy the executable anywhere and run it. One instance runs at a tim
 
 ## Run
 
-Launch the executable. It adds two notification icons. Hover either one for the last successful update and any error. Left-click either icon for the detail popup. Right-click for Refresh, Settings, and Exit.
+Launch the executable. It adds two notification icons. Hover either one for the last successful update and any error. Left-click either icon for the detail popup. The title area of the popup can be dragged; buttons stay put. The position is saved in settings.ini when the popup is dropped, and restored the next time it opens. If that screen is gone, the popup opens above the tray. Dropping it within 16 device pixels of a work-area edge or corner snaps it there. Right-click an icon for Refresh, Settings, and Exit.
 
 The icons are real notification-area icons, registered under fixed GUIDs, so Windows remembers each one. Drag an icon out of the overflow (the ^ chevron) to keep it visible on the taskbar. There is no separate text label beside the tray. The GUIDs are part of the program: changing them would make Windows treat the icons as new.
 
@@ -46,6 +46,7 @@ Settings are stored in `%APPDATA%\cursor-plan-usage-windows\settings.ini`. The f
 | Warn / critical thresholds | 80 and 95 |
 | Start with Windows | off |
 | Theme | `system`. Also `light` or `dark`. System follows `AppsUseLightTheme` and is checked again when the popup opens and on `ImmersiveColorSet`. |
+| Popup position | unset, so the popup opens by the pointer. After a drag, `popup_x` and `popup_y` are screen pixels. A position that misses every monitor is ignored and the popup opens above the tray. |
 | Icon size | medium. Small, medium, and large change how big the digits are inside the icon. The bitmap itself matches the notification slot (16 px at 100% DPI, 20 at 125%, 24 at 150%, 32 at 200%) so Windows does not have to scale it. |
 | Colors | `E8EEF7`, `E6B422`, `E85D4C`. These are the built-in colors and they follow the theme. Settings hides the swatches until Advanced colors is opened. |
 
@@ -97,9 +98,9 @@ Dependencies are vendored: the SQLite amalgamation and the nlohmann/json single 
 
 ## What was verified where
 
-The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 307 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
+The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 322 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
 
-On this Windows 10 machine the popup and the settings window were opened in the light app theme and the dark app theme. Changing `AppsUseLightTheme` and broadcasting `ImmersiveColorSet` while a window was open repainted it. Color swatches stay behind Advanced colors. 125% and 150% DPI were not part of that check.
+On this Windows 10 machine the popup and the settings window were opened in the light app theme and the dark app theme. Changing `AppsUseLightTheme` and broadcasting `ImmersiveColorSet` while a window was open repainted it. Color swatches stay behind Advanced colors. The popup title was dragged to the middle of the work area, closed, and opened again at that spot. A drop 8 px inside the bottom-right corner snapped to the corner, and a saved position of -4000,-4000 opened just above the tray. 125% and 150% DPI, and a second monitor, were not part of that check.
 
 The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
 

@@ -87,6 +87,10 @@ struct Settings {
   bool startWithWindows = false;
   // system follows the Windows app theme. light and dark override it.
   std::string theme = "system";
+  // Screen coordinates of the popup after the user drops it. Absent until then.
+  bool hasPopupPosition = false;
+  int popupX = 0;
+  int popupY = 0;
   std::string textSize = "medium";
   std::string colorNormal = "E8EEF7";
   std::string colorWarn = "E6B422";
