@@ -184,11 +184,12 @@ void PopupWindow::show(const cpu::PopupModel& model, const cpu::Settings& settin
 }
 
 COLORREF PopupWindow::meterColor(cpu::AlertLevel level) const {
-  const std::string* hex = &settings_.colorNormal;
+  const cpu::Settings defaults;
+  const std::string* hex = &defaults.colorNormal;
   if (level == cpu::AlertLevel::Warn) {
-    hex = &settings_.colorWarn;
+    hex = &defaults.colorWarn;
   } else if (level == cpu::AlertLevel::Critical) {
-    hex = &settings_.colorCritical;
+    hex = &defaults.colorCritical;
   }
   int r = 232;
   int g = 238;

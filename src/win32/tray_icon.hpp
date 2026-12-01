@@ -22,9 +22,9 @@ class TrayIcon {
   void setActions(Action togglePopup, Action refresh, Action settings, Action exit);
   // Return true when the hook handled the message. Used for the refresh timer and fetch completion.
   void setMessageHook(std::function<bool(UINT, WPARAM, LPARAM)> hook);
-  // Two notification icons, CM then OM. Each one is registered with a fixed GUID so Windows
-  // can remember it when the user drags it out of the overflow. The tooltip is the full
-  // "CM x% · OM y%" line. Icons are rebuilt only when the digits, colors, or size change.
+  // One notification icon, the project logo, registered with a fixed GUID so Windows
+  // remembers it when it is dragged out of the overflow. The tooltip is the full
+  // "CM x% · OM y%" line. The bitmap is reloaded only when the notification slot changes.
   void update(const cpu::PopupModel& model, const std::string& tooltip, const cpu::Settings& settings);
   void showBalloon(const std::wstring& message);
 
@@ -32,7 +32,6 @@ class TrayIcon {
   struct Slot {
     GUID guid{};
     UINT id = 0;
-    const wchar_t* label = L"";
     HICON icon = nullptr;
     bool added = false;
     std::wstring renderKey;
@@ -45,11 +44,12 @@ class TrayIcon {
   void showMenu();
   void onLeftClick();
   int iconEdge() const;
-  COLORREF colorFor(cpu::AlertLevel level) const;
+  HICON logoIcon(int edge) const;
+  void forgetPreviousMeterIcon();
 
   HINSTANCE instance_ = nullptr;
   HWND hwnd_ = nullptr;
-  Slot slots_[2]{};
+  Slot slot_{};
   std::wstring tooltip_;
   std::string tooltipSource_;
   cpu::Settings settings_;

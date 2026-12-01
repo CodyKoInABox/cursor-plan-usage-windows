@@ -188,14 +188,6 @@ Settings loadSettings(const std::string& path) {
       } else if (key == "popup_y") {
         popupY = std::stoi(value);
         sawPopupY = true;
-      } else if (key == "text_size") {
-        settings.textSize = value;
-      } else if (key == "color_normal") {
-        settings.colorNormal = value;
-      } else if (key == "color_warn") {
-        settings.colorWarn = value;
-      } else if (key == "color_critical") {
-        settings.colorCritical = value;
       } else if (key == "api_base_url") {
         settings.apiBaseUrl = value;
       }
@@ -231,10 +223,6 @@ void saveSettings(const std::string& path, const Settings& input) {
     out << "popup_x=" << settings.popupX << "\n";
     out << "popup_y=" << settings.popupY << "\n";
   }
-  out << "text_size=" << settings.textSize << "\n";
-  out << "color_normal=" << settings.colorNormal << "\n";
-  out << "color_warn=" << settings.colorWarn << "\n";
-  out << "color_critical=" << settings.colorCritical << "\n";
   out << "api_base_url=" << settings.apiBaseUrl << "\n";
 }
 
