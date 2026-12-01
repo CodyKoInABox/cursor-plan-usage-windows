@@ -9,6 +9,23 @@
 #include <cmath>
 
 namespace cpu {
+namespace {
+
+std::string paceLine(double projectedPct) {
+  return "At this pace: about " + formatPercent(projectedPct) + " by cycle end";
+}
+
+std::string spendLine(double projectedCents, const OnDemandUsage& od) {
+  std::string text = "At this pace: about " + fmtUsd(projectedCents);
+  if (od.mode == OnDemandMode::Fixed && od.limitCents > 0) {
+    text += " / ";
+    text += fmtUsd(od.limitCents);
+  }
+  text += " by cycle end";
+  return text;
+}
+
+}  // namespace
 
 AlertLevel levelFor(double cm, double om, std::optional<double> onDemandPct, int warn, int critical) {
   double worst = std::max(cm, om);
@@ -54,9 +71,22 @@ PopupModel buildPopup(const UsageSnapshot* snapshot, const std::string& error, i
   model.omText = formatPercent(snapshot->apiPercentUsed);
   const auto start = snapshot->hasCycleStart ? parseCycleEndMs(snapshot->cycleStartRaw) : std::nullopt;
   const auto end = snapshot->hasCycleEnd ? parseCycleEndMs(snapshot->cycleEndRaw) : std::nullopt;
-  if (auto progress = cycleProgressPct(start, end, nowMs)) {
+  std::optional<double> progress;
+  if (auto elapsed = cycleProgressPct(start, end, nowMs)) {
     model.hasCycle = true;
-    model.cyclePct = *progress;
+    model.cyclePct = *elapsed;
+    progress = elapsed;
+  }
+  const OnDemandUsage* demand = snapshot->hasOnDemand ? &snapshot->onDemand : nullptr;
+  const auto forecast = forecastUsage(model.cmPct, model.omPct, demand, progress);
+  if (forecast.cmEndPct) {
+    model.cmForecast = paceLine(*forecast.cmEndPct);
+  }
+  if (forecast.omEndPct) {
+    model.omForecast = paceLine(*forecast.omEndPct);
+  }
+  if (forecast.onDemandEndCents && demand) {
+    model.onDemandForecast = spendLine(*forecast.onDemandEndCents, *demand);
   }
   if (end) {
     model.cycleEnd = formatUtcDate(*end);

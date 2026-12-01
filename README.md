@@ -23,12 +23,16 @@ The popup and the settings window follow the Windows app theme, light or dark, a
 The popup shows:
 
 - CM and OM as the large numbers, each with a progress bar
+- a pace line once 1% of the cycle has elapsed, for example `At this pace: about 114% by cycle end`
 - billing-cycle progress, the cycle end date, and the reset countdown
 - on-demand spend against the cap (`$3.40 / $20.00`), or `Off` when on-demand is disabled
+- when on-demand is on, the same pace applied to spend, for example `At this pace: about $13.60 / $20.00 by cycle end`
 - the last updated time
 - Refresh, Settings, and Exit
 
 A meter color that would disappear on the popup background is darkened or lightened so the number and the bar stay readable. The tray icons keep the configured color as-is.
+
+The pace line uses the extension's linear projection (`used / cycle progress × 100`) and the sidebar's 1% floor. Budget alerts still wait until 5%. The wording here is `At this pace: about X% by cycle end`; the extension sidebar says `~X% by cycle end`. Rounding matches: one decimal, and a trailing `.0` is omitted. On-demand spend uses the same formula when on-demand is fixed or unlimited. The extension sidebar does not project on-demand. The last-hour burn rate (`+N%/h`) is not shown; this app does not keep that window.
 
 Each icon is colored from that meter's own percent: the normal color below the warn threshold, yellow at 80%, red at 95%. Those thresholds and colors are configurable. On-demand spend uses the same thresholds for its popup bar and for the once-per-cycle balloon. It does not recolor the CM or OM icons. A balloon is shown once per billing cycle when a threshold is crossed.
 
