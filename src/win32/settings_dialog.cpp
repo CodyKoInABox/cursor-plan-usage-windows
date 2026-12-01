@@ -22,6 +22,10 @@ constexpr int kMedium = 3;
 constexpr int kLarge = 4;
 constexpr int kSave = 5;
 constexpr int kCancel = 6;
+constexpr int kAdvanced = 7;
+constexpr int kThemeSystem = 8;
+constexpr int kThemeLight = 9;
+constexpr int kThemeDark = 10;
 
 void setText(HWND hwnd, const std::wstring& text) { SetWindowTextW(hwnd, text.c_str()); }
 
@@ -122,6 +126,13 @@ void SettingsDialog::moveEdits() {
   move(critical_, layout_.critical);
   const int swatch = scale(28, theme_.dpi);
   auto moveColor = [&](HWND edit, RECT field) {
+    if (!advanced_) {
+      ShowWindow(edit, SW_HIDE);
+      EnableWindow(edit, FALSE);
+      return;
+    }
+    ShowWindow(edit, SW_SHOW);
+    EnableWindow(edit, TRUE);
     RECT box = field;
     box.right -= swatch + scale(8, theme_.dpi);
     move(edit, box);
@@ -149,6 +160,15 @@ void SettingsDialog::populate() {
   setText(warn_, std::to_wstring(settings_.warnThreshold));
   setText(critical_, std::to_wstring(settings_.criticalThreshold));
   autostart_ = settings_.startWithWindows;
+  themeIndex_ = 0;
+  if (settings_.theme == "light") {
+    themeIndex_ = 1;
+  } else if (settings_.theme == "dark") {
+    themeIndex_ = 2;
+  }
+  const cpu::Settings defaults;
+  advanced_ = settings_.colorNormal != defaults.colorNormal || settings_.colorWarn != defaults.colorWarn ||
+              settings_.colorCritical != defaults.colorCritical;
   sizeIndex_ = 1;
   if (settings_.textSize == "small") {
     sizeIndex_ = 0;
@@ -172,6 +192,7 @@ void SettingsDialog::onSave() {
     return;
   }
   next.startWithWindows = autostart_;
+  next.theme = themeIndex_ == 1 ? "light" : themeIndex_ == 2 ? "dark" : "system";
   next.textSize = sizeIndex_ == 0 ? "small" : sizeIndex_ == 2 ? "large" : "medium";
   next.colorNormal = narrow(trimWide(getText(colorNormal_)));
   next.colorWarn = narrow(trimWide(getText(colorWarn_)));
@@ -210,17 +231,26 @@ SettingsDialog::Layout SettingsDialog::place() {
   const int segGap = scale(8, dpi);
   const int segW = (width - pad * 2 - segGap * 2) / 3;
   const int segH = scale(34, dpi);
+  hit.themeSystem = RECT{pad, y, pad + segW, y + segH};
+  hit.themeLight = RECT{pad + segW + segGap, y, pad + segW * 2 + segGap, y + segH};
+  hit.themeDark = RECT{pad + (segW + segGap) * 2, y, width - pad, y + segH};
+  y += segH + gap;
+  y += labelH;
   hit.small = RECT{pad, y, pad + segW, y + segH};
   hit.medium = RECT{pad + segW + segGap, y, pad + segW * 2 + segGap, y + segH};
   hit.large = RECT{pad + (segW + segGap) * 2, y, width - pad, y + segH};
   y += segH + gap;
-  auto colorRow = [&](RECT& field) {
-    field = RECT{pad, y + labelH, width - pad, y + labelH + fieldH};
-    y += labelH + fieldH + scale(10, dpi);
-  };
-  colorRow(hit.colorNormal);
-  colorRow(hit.colorWarn);
-  colorRow(hit.colorCritical);
+  hit.advanced = RECT{pad, y, width - pad, y + segH};
+  y += segH + gap;
+  if (advanced_) {
+    auto colorRow = [&](RECT& field) {
+      field = RECT{pad, y + labelH, width - pad, y + labelH + fieldH};
+      y += labelH + fieldH + scale(10, dpi);
+    };
+    colorRow(hit.colorNormal);
+    colorRow(hit.colorWarn);
+    colorRow(hit.colorCritical);
+  }
   y += scale(8, dpi);
   const int buttonW = scale(110, dpi);
   const int buttonH = scale(34, dpi);
@@ -232,6 +262,8 @@ SettingsDialog::Layout SettingsDialog::place() {
 }
 
 void SettingsDialog::relayout(bool keepOrigin) {
+  const char* preference = themeIndex_ == 1 ? "light" : themeIndex_ == 2 ? "dark" : "system";
+  theme_.setPreference(preference);
   theme_.update(hwnd_);
   layout_ = place();
   RECT current{};
@@ -280,6 +312,18 @@ void SettingsDialog::ensureBuffer(int width, int height) {
 int SettingsDialog::hit(POINT pt) const {
   if (PtInRect(&layout_.autostart, pt)) {
     return kAutostart;
+  }
+  if (PtInRect(&layout_.themeSystem, pt)) {
+    return kThemeSystem;
+  }
+  if (PtInRect(&layout_.themeLight, pt)) {
+    return kThemeLight;
+  }
+  if (PtInRect(&layout_.themeDark, pt)) {
+    return kThemeDark;
+  }
+  if (PtInRect(&layout_.advanced, pt)) {
+    return kAdvanced;
   }
   if (PtInRect(&layout_.small, pt)) {
     return kSmall;
@@ -342,8 +386,6 @@ void SettingsDialog::paint(HDC dc) {
   autoLabel.left = box.right + scale(8, dpi);
   textIn(dc, theme_.body, theme_.text, L"Start with Windows", autoLabel, DT_LEFT);
 
-  RECT sizeLabel{pad, layout_.small.top - scale(16, dpi), layout_.width - pad, layout_.small.top};
-  textIn(dc, theme_.small, theme_.muted, L"Icon size", sizeLabel, DT_LEFT);
   auto segment = [&](RECT rc, const wchar_t* text, bool on, int id) {
     paintRoundRect(dc, rc, scale(8, dpi), on || hot_ == id ? theme_.buttonHotBrush : theme_.buttonBrush);
     if (on) {
@@ -351,30 +393,42 @@ void SettingsDialog::paint(HDC dc) {
     }
     textIn(dc, theme_.body, theme_.text, text, rc, DT_CENTER);
   };
+  RECT themeLabel{pad, layout_.themeSystem.top - scale(16, dpi), layout_.width - pad, layout_.themeSystem.top};
+  textIn(dc, theme_.small, theme_.muted, L"Theme", themeLabel, DT_LEFT);
+  segment(layout_.themeSystem, L"System", themeIndex_ == 0, kThemeSystem);
+  segment(layout_.themeLight, L"Light", themeIndex_ == 1, kThemeLight);
+  segment(layout_.themeDark, L"Dark", themeIndex_ == 2, kThemeDark);
+
+  RECT sizeLabel{pad, layout_.small.top - scale(16, dpi), layout_.width - pad, layout_.small.top};
+  textIn(dc, theme_.small, theme_.muted, L"Icon size", sizeLabel, DT_LEFT);
   segment(layout_.small, L"Small", sizeIndex_ == 0, kSmall);
   segment(layout_.medium, L"Medium", sizeIndex_ == 1, kMedium);
   segment(layout_.large, L"Large", sizeIndex_ == 2, kLarge);
 
-  auto colorField = [&](const wchar_t* caption, RECT rc, HWND edit) {
-    label(caption, rc);
-    field(rc);
-    RECT swatch = rc;
-    swatch.left = rc.right - scale(26, dpi);
-    swatch.right = rc.right - scale(6, dpi);
-    swatch.top += scale(6, dpi);
-    swatch.bottom -= scale(6, dpi);
-    int r = 128;
-    int g = 128;
-    int b = 128;
-    cpu::parseHexColor(narrow(trimWide(getText(edit))), r, g, b);
-    HBRUSH sw = CreateSolidBrush(RGB(r, g, b));
-    paintRoundRect(dc, swatch, scale(4, dpi), sw);
-    DeleteObject(sw);
-    strokeRoundRect(dc, swatch, scale(4, dpi), theme_.linePen);
-  };
-  colorField(L"Normal color (RRGGBB)", layout_.colorNormal, colorNormal_);
-  colorField(L"Warn color (RRGGBB)", layout_.colorWarn, colorWarn_);
-  colorField(L"Critical color (RRGGBB)", layout_.colorCritical, colorCritical_);
+  segment(layout_.advanced, advanced_ ? L"Hide color overrides" : L"Advanced colors", false, kAdvanced);
+
+  if (advanced_) {
+    auto colorField = [&](const wchar_t* caption, RECT rc, HWND edit) {
+      label(caption, rc);
+      field(rc);
+      RECT swatch = rc;
+      swatch.left = rc.right - scale(26, dpi);
+      swatch.right = rc.right - scale(6, dpi);
+      swatch.top += scale(6, dpi);
+      swatch.bottom -= scale(6, dpi);
+      int r = 128;
+      int g = 128;
+      int b = 128;
+      cpu::parseHexColor(narrow(trimWide(getText(edit))), r, g, b);
+      HBRUSH sw = CreateSolidBrush(RGB(r, g, b));
+      paintRoundRect(dc, swatch, scale(4, dpi), sw);
+      DeleteObject(sw);
+      strokeRoundRect(dc, swatch, scale(4, dpi), theme_.linePen);
+    };
+    colorField(L"Normal color (RRGGBB)", layout_.colorNormal, colorNormal_);
+    colorField(L"Warn color (RRGGBB)", layout_.colorWarn, colorWarn_);
+    colorField(L"Critical color (RRGGBB)", layout_.colorCritical, colorCritical_);
+  }
 
   auto button = [&](RECT rc, const wchar_t* text, int id) {
     paintRoundRect(dc, rc, scale(8, dpi), hot_ == id ? theme_.buttonHotBrush : theme_.buttonBrush);
@@ -471,6 +525,29 @@ LRESULT SettingsDialog::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
           autostart_ = !autostart_;
           InvalidateRect(hwnd, nullptr, FALSE);
           break;
+        case kThemeSystem:
+          themeIndex_ = 0;
+          relayout(true);
+          break;
+        case kThemeLight:
+          themeIndex_ = 1;
+          relayout(true);
+          break;
+        case kThemeDark:
+          themeIndex_ = 2;
+          relayout(true);
+          break;
+        case kAdvanced: {
+          advanced_ = !advanced_;
+          if (!advanced_) {
+            const HWND focus = GetFocus();
+            if (focus == colorNormal_ || focus == colorWarn_ || focus == colorCritical_) {
+              SetFocus(interval_);
+            }
+          }
+          relayout(true);
+          break;
+        }
         case kSmall:
           sizeIndex_ = 0;
           InvalidateRect(hwnd, nullptr, FALSE);
@@ -504,8 +581,12 @@ LRESULT SettingsDialog::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
       ShowWindow(hwnd, SW_HIDE);
       return 0;
     case WM_DPICHANGED:
-    case WM_SETTINGCHANGE:
       if (IsWindowVisible(hwnd)) {
+        relayout(true);
+      }
+      return 0;
+    case WM_SETTINGCHANGE:
+      if (immersiveColorSet(wparam, lparam) && IsWindowVisible(hwnd)) {
         relayout(true);
       }
       return 0;

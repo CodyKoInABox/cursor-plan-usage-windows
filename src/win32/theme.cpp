@@ -1,6 +1,8 @@
 #include "theme.hpp"
 
+#include <cctype>
 #include <cstdlib>
+#include <string>
 
 namespace cpu::win {
 namespace {
@@ -47,6 +49,21 @@ HFONT makeFont(const wchar_t* face, int px, int weight) {
                      CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
 }
 
+HBRUSH solid(COLORREF color) { return CreateSolidBrush(color); }
+
+std::string normalizedPreference(std::string_view preference) {
+  std::string value(preference);
+  for (char& c : value) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
+  if (value == "light" || value == "dark") {
+    return value;
+  }
+  return "system";
+}
+
+}  // namespace
+
 bool appsUseLightTheme() {
   DWORD light = 1;
   DWORD size = sizeof(light);
@@ -59,9 +76,23 @@ bool appsUseLightTheme() {
   return light != 0;
 }
 
-HBRUSH solid(COLORREF color) { return CreateSolidBrush(color); }
+bool resolvedLightTheme(std::string_view preference) {
+  const std::string value = normalizedPreference(preference);
+  if (value == "light") {
+    return true;
+  }
+  if (value == "dark") {
+    return false;
+  }
+  return appsUseLightTheme();
+}
 
-}  // namespace
+bool immersiveColorSet(WPARAM wparam, LPARAM lparam) {
+  if (wparam != 0 || lparam == 0) {
+    return false;
+  }
+  return lstrcmpiW(reinterpret_cast<const wchar_t*>(lparam), L"ImmersiveColorSet") == 0;
+}
 
 void Theme::destroy() {
   auto dropBrush = [](HBRUSH& brush) {
@@ -92,9 +123,19 @@ void Theme::destroy() {
   ready_ = false;
 }
 
+void Theme::setPreference(std::string_view preference) {
+  const std::string value = normalizedPreference(preference);
+  preference_ = value == "light" ? 1 : value == "dark" ? 2 : 0;
+}
+
 bool Theme::update(HWND hwnd) {
   const int nextDpi = hwnd ? dpiFor(hwnd) : 96;
-  const bool nextLight = appsUseLightTheme();
+  bool nextLight = appsUseLightTheme();
+  if (preference_ == 1) {
+    nextLight = true;
+  } else if (preference_ == 2) {
+    nextLight = false;
+  }
   if (ready_ && nextDpi == dpi && nextLight == light) {
     return false;
   }

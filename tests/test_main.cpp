@@ -505,6 +505,7 @@ void testJwtRedactPathsSettings() {
   settings.warnThreshold = 95;
   settings.criticalThreshold = 80;
   settings.startWithWindows = true;
+  settings.theme = "DARK";
   settings.textSize = "LARGE";
   settings.colorNormal = "#112233";
   settings.apiBaseUrl = "http://evil.example/";
@@ -518,6 +519,7 @@ void testJwtRedactPathsSettings() {
   EXPECT(loaded.warnThreshold == 80);
   EXPECT(loaded.criticalThreshold == 95);
   EXPECT(loaded.startWithWindows);
+  EXPECT_EQ(loaded.theme, "dark");
   EXPECT_EQ(loaded.textSize, "large");
   EXPECT_EQ(loaded.colorNormal, "112233");
   EXPECT_EQ(loaded.apiBaseUrl, "https://api2.cursor.sh");
@@ -530,6 +532,22 @@ void testJwtRedactPathsSettings() {
   EXPECT(cpu::iconGlyphBias("large") == 1);
   EXPECT(cpu::iconGlyphBias("medium") == 0);
   EXPECT(cpu::iconGlyphBias("nope") == 0);
+
+  {
+    const auto themePath = (tmp / "theme.ini").string();
+    {
+      std::ofstream raw(themePath, std::ios::binary | std::ios::trunc);
+      raw << "theme=blue\nrefresh_interval_seconds=45\n";
+    }
+    const auto invalid = cpu::loadSettings(themePath);
+    EXPECT_EQ(invalid.theme, "system");
+    EXPECT(invalid.refreshIntervalSeconds == 45);
+    {
+      std::ofstream raw(themePath, std::ios::binary | std::ios::trunc);
+      raw << "theme=Light\n";
+    }
+    EXPECT_EQ(cpu::loadSettings(themePath).theme, "light");
+  }
 }
 
 void testCryptoAndUnseal() {

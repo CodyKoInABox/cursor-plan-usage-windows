@@ -1,5 +1,7 @@
 #include "icon_renderer.hpp"
 
+#include "theme.hpp"
+
 #include <algorithm>
 
 namespace cpu::win {
@@ -196,8 +198,13 @@ void drawUnknown(std::uint32_t* bits, int size, int radius, int y, int bandH, CO
 }
 
 void drawMetric(std::uint32_t* bits, int size, const std::wstring& label, const std::wstring& number,
-                COLORREF numberColor, int glyphBias) {
-  const bool lightTile = channelLuma(numberColor) < 70;
+                COLORREF numberColor, int glyphBias, int tile) {
+  bool lightTile = channelLuma(numberColor) < 70;
+  if (tile == 0 || tile == 1) {
+    lightTile = tile == 1;
+    const COLORREF tileColor = lightTile ? RGB(244, 246, 248) : RGB(22, 24, 28);
+    numberColor = readableOn(numberColor, tileColor);
+  }
   const COLORREF background = lightTile ? RGB(244, 246, 248) : RGB(22, 24, 28);
   const COLORREF border = lightTile ? RGB(170, 176, 186) : RGB(68, 74, 84);
   const COLORREF labelColor = lightTile ? RGB(36, 40, 48) : RGB(236, 239, 244);
@@ -259,7 +266,7 @@ HBITMAP makeDib(HDC dc, int size, void** bits) {
 }
 
 bool drawInto(int sizePx, const std::wstring& label, const std::wstring& number, COLORREF color, int glyphBias,
-              HDC& screen, HDC& mem, HBITMAP& dib, void*& bits) {
+              int tile, HDC& screen, HDC& mem, HBITMAP& dib, void*& bits) {
   sizePx = clampSize(sizePx);
   screen = GetDC(nullptr);
   mem = CreateCompatibleDC(screen);
@@ -276,14 +283,14 @@ bool drawInto(int sizePx, const std::wstring& label, const std::wstring& number,
     screen = nullptr;
     return false;
   }
-  drawMetric(static_cast<std::uint32_t*>(bits), sizePx, label, number, color, glyphBias);
+  drawMetric(static_cast<std::uint32_t*>(bits), sizePx, label, number, color, glyphBias, tile);
   return true;
 }
 
 }  // namespace
 
 bool renderMetricPixels(const std::wstring& label, const std::wstring& number, COLORREF color, int sizePx,
-                        std::uint32_t* pixels, int glyphBias) {
+                        std::uint32_t* pixels, int glyphBias, int tile) {
   if (!pixels) {
     return false;
   }
@@ -292,7 +299,7 @@ bool renderMetricPixels(const std::wstring& label, const std::wstring& number, C
   HDC mem = nullptr;
   HBITMAP dib = nullptr;
   void* bits = nullptr;
-  if (!drawInto(sizePx, label, number, color, glyphBias, screen, mem, dib, bits)) {
+  if (!drawInto(sizePx, label, number, color, glyphBias, tile, screen, mem, dib, bits)) {
     return false;
   }
   const size_t count = static_cast<size_t>(sizePx) * static_cast<size_t>(sizePx);
@@ -304,13 +311,13 @@ bool renderMetricPixels(const std::wstring& label, const std::wstring& number, C
 }
 
 HICON renderMetricIcon(const std::wstring& label, const std::wstring& number, COLORREF color, int sizePx,
-                       int glyphBias) {
+                       int glyphBias, int tile) {
   sizePx = clampSize(sizePx);
   HDC screen = nullptr;
   HDC mem = nullptr;
   HBITMAP dib = nullptr;
   void* bits = nullptr;
-  if (!drawInto(sizePx, label, number, color, glyphBias, screen, mem, dib, bits)) {
+  if (!drawInto(sizePx, label, number, color, glyphBias, tile, screen, mem, dib, bits)) {
     return nullptr;
   }
   HBITMAP mask = CreateBitmap(sizePx, sizePx, 1, 1, nullptr);

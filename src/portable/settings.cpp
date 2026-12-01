@@ -66,6 +66,14 @@ std::string normalizeTextSize(std::string size) {
   return "medium";
 }
 
+std::string normalizeTheme(std::string theme) {
+  theme = lower(trim(theme));
+  if (theme == "light" || theme == "dark") {
+    return theme;
+  }
+  return "system";
+}
+
 std::string normalizeColor(std::string text, const std::string& fallback) {
   int r = 0;
   int g = 0;
@@ -127,6 +135,7 @@ Settings normalizeSettings(Settings settings) {
   if (settings.warnThreshold > settings.criticalThreshold) {
     std::swap(settings.warnThreshold, settings.criticalThreshold);
   }
+  settings.theme = normalizeTheme(settings.theme);
   settings.textSize = normalizeTextSize(settings.textSize);
   settings.colorNormal = normalizeColor(settings.colorNormal, defaults.colorNormal);
   settings.colorWarn = normalizeColor(settings.colorWarn, defaults.colorWarn);
@@ -167,6 +176,8 @@ Settings loadSettings(const std::string& path) {
         settings.criticalThreshold = std::stoi(value);
       } else if (key == "start_with_windows") {
         settings.startWithWindows = parseBool(value, false);
+      } else if (key == "theme") {
+        settings.theme = value;
       } else if (key == "text_size") {
         settings.textSize = value;
       } else if (key == "color_normal") {
@@ -200,6 +211,7 @@ void saveSettings(const std::string& path, const Settings& input) {
   out << "warn_threshold=" << settings.warnThreshold << "\n";
   out << "critical_threshold=" << settings.criticalThreshold << "\n";
   out << "start_with_windows=" << (settings.startWithWindows ? "1" : "0") << "\n";
+  out << "theme=" << settings.theme << "\n";
   out << "text_size=" << settings.textSize << "\n";
   out << "color_normal=" << settings.colorNormal << "\n";
   out << "color_warn=" << settings.colorWarn << "\n";

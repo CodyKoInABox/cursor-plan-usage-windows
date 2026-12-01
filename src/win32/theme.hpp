@@ -5,11 +5,13 @@
 namespace cpu::win {
 
 // Colors, fonts, and brushes for one window. Follows the Windows app theme
-// (AppsUseLightTheme) and the window DPI. GDI objects are created in update()
-// and released in destroy().
+// (AppsUseLightTheme) unless setPreference is "light" or "dark". Also follows
+// the window DPI. GDI objects are created in update() and released in destroy().
 class Theme {
  public:
   void destroy();
+  // "system" reads AppsUseLightTheme. "light" and "dark" override it.
+  void setPreference(std::string_view preference);
   // Returns true when the colors or fonts were recreated.
   bool update(HWND hwnd);
 
@@ -35,8 +37,17 @@ class Theme {
   HFONT hero = nullptr;
 
  private:
+  // 0 system, 1 light, 2 dark.
+  int preference_ = 0;
   bool ready_ = false;
 };
+
+// HKCU\...\Themes\Personalize\AppsUseLightTheme. Missing value means light.
+bool appsUseLightTheme();
+// Resolved app theme: an explicit light or dark preference, otherwise the registry.
+bool resolvedLightTheme(std::string_view preference);
+// WM_SETTINGCHANGE that carries the Windows app theme ("ImmersiveColorSet").
+bool immersiveColorSet(WPARAM wparam, LPARAM lparam);
 
 // Darkens or lightens `fg` when it would disappear on `bg`. Hue is kept.
 COLORREF readableOn(COLORREF fg, COLORREF bg);
