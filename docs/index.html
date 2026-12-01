@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Cursor Plan Usage for Windows</title>
+    <meta
+      name="description"
+      content="A Windows tray app that shows Cursor Models and Other Models usage, billing-cycle progress, on-demand spend, and a spending forecast. The session token stays in memory."
+    />
+    <link rel="icon" href="assets/icon.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <div class="atmosphere" aria-hidden="true">
+      <div class="mesh mesh-cm"></div>
+      <div class="mesh mesh-om"></div>
+      <div class="usage-bars">
+        <span class="usage-bar bar-cm"></span>
+        <span class="usage-bar bar-om"></span>
+        <span class="usage-bar bar-cycle"></span>
+      </div>
+    </div>
+
+    <header class="site-header">
+      <a class="brand-mark" href="#top">
+        <img src="assets/icon.png" alt="" width="28" height="28" />
+        <span>Cursor Plan Usage</span>
+      </a>
+      <nav aria-label="Page">
+        <a href="#features">Features</a>
+        <a href="#settings">Settings</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#install">Install</a>
+        <a
+          class="gh-link"
+          href="https://github.com/CodyKoInABox/cursor-plan-usage-windows"
+          ><svg class="gh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a
+        >
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-copy reveal">
+          <img
+            class="brand-hero-icon"
+            src="assets/icon.png"
+            alt=""
+            width="128"
+            height="128"
+          />
+          <h1 id="content" class="brand-hero" tabindex="-1">Cursor Plan Usage</h1>
+          <p class="tagline">How much of your Cursor plan is gone?</p>
+          <p class="lede">
+            A native Windows tray app for the same Cursor Models and Other
+            Models numbers as the
+            <a href="https://codykoinabox.github.io/cursor-plan-usage/">Cursor Plan Usage</a>
+            extension. Two notification icons show the meters. Left-click either
+            one for the detail popup, the billing cycle, on-demand spend, and
+            the spending forecast.
+          </p>
+          <div class="cta-row">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/releases/latest"
+              >Download for Windows</a
+            >
+            <a
+              class="btn btn-ghost gh-link"
+              href="https://github.com/CodyKoInABox/cursor-plan-usage-windows"
+              ><svg class="gh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a
+            >
+          </div>
+        </div>
+        <div class="hero-visual reveal reveal-delay">
+          <img
+            src="assets/popup.png"
+            alt="Detail popup showing Cursor Models and Other Models percentages, pace lines, billing-cycle progress, and on-demand spend set to Off"
+            width="400"
+            height="380"
+            fetchpriority="high"
+          />
+          <p class="shot-credit">The detail popup on Windows.</p>
+        </div>
+      </section>
+
+      <section class="section features" id="features">
+        <div class="section-intro reveal">
+          <p class="kicker">Features</p>
+          <h2>Meters first, everything else in the popup</h2>
+          <p>
+            The tray answers one question: how much have I used. The popup is
+            there when you want the cycle, the forecast, and on-demand spend.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="card card-glance reveal">
+            <p class="kicker">Always on</p>
+            <h3>Cursor Models and Other Models</h3>
+            <ul role="list">
+              <li>
+                Two notification icons, one per meter. Each draws
+                <code>CM</code> or <code>OM</code> and that meter’s rounded
+                percent
+              </li>
+              <li>
+                Hover either icon for the full line, for example
+                <code>CM 45% · OM 20%</code>, plus the last update and any error
+              </li>
+              <li>
+                Left-click either icon for the detail popup. Right-click for
+                Refresh, Settings, and Exit
+              </li>
+              <li>
+                Drag an icon out of the overflow (the ^ chevron) to keep it on
+                the taskbar. Windows remembers that choice
+              </li>
+            </ul>
+          </article>
+
+          <article class="card card-cycle reveal">
+            <p class="kicker">The cycle</p>
+            <h3>Progress, spend, and pace</h3>
+            <ul role="list">
+              <li>
+                Billing-cycle progress, the cycle end date, and the reset
+                countdown
+              </li>
+              <li>
+                On-demand spend against the cap, for example
+                <code>$3.40 / $20.00</code>, or <code>Off</code> when on-demand
+                is disabled
+              </li>
+              <li>
+                A spending forecast once 1% of the cycle has elapsed:
+                <code>At this pace: about 114% by cycle end</code>. On-demand
+                spend uses the same pace when it is fixed or unlimited
+              </li>
+              <li>
+                The popup opens beside the pointer and stays there while the
+                numbers refresh
+              </li>
+            </ul>
+          </article>
+
+          <article class="card card-alerts reveal">
+            <p class="kicker">Heads-up</p>
+            <h3>Color warnings</h3>
+            <ul role="list">
+              <li>
+                Each icon uses that meter’s own percent: the normal color below
+                the warn threshold, the warn color at 80%, and the critical
+                color at 95%
+              </li>
+              <li>
+                Those thresholds and colors are configurable. The popup bars
+                use the same colors, adjusted so they stay readable on the
+                window
+              </li>
+              <li>
+                On-demand spend uses the same thresholds for its bar and for a
+                balloon. It does not recolor the CM or OM icons
+              </li>
+              <li>
+                A balloon is shown once per billing cycle when a threshold is
+                crossed
+              </li>
+            </ul>
+          </article>
+
+          <article class="card card-theme reveal">
+            <p class="kicker">Windows</p>
+            <h3>Light, dark, and DPI</h3>
+            <ul role="list">
+              <li>
+                The popup and the settings window follow the Windows app theme,
+                light or dark
+              </li>
+              <li>
+                Text uses Segoe UI Variable when it is installed, otherwise
+                Segoe UI, and sizes follow the monitor DPI
+              </li>
+              <li>
+                Icon size (small, medium, large) changes the digits inside the
+                icon. The bitmap itself matches the notification slot
+              </li>
+              <li>
+                One instance runs at a time. There is no separate login: the
+                app reads the Cursor session already on this Windows account
+              </li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="perks reveal" aria-label="Also included">
+          <span class="perk">Spending forecast</span>
+          <span class="perk">Billing-cycle progress</span>
+          <span class="perk">On-demand spend</span>
+          <span class="perk">Dark mode</span>
+          <span class="perk">No telemetry</span>
+        </div>
+      </section>
+
+      <section class="section commands" id="settings">
+        <div class="section-intro reveal">
+          <p class="kicker">Settings</p>
+          <h2>What the settings window stores</h2>
+          <p>
+            Open Settings from the popup or the tray menu. Values are saved in
+            <code>%APPDATA%\cursor-plan-usage-windows\settings.ini</code>.
+            The file never contains a token. Keys that look like credentials
+            are ignored.
+          </p>
+        </div>
+        <div class="table-wrap reveal">
+          <table class="cmd-table">
+            <caption class="visually-hidden">
+              Settings reference for Cursor Plan Usage for Windows
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Setting</th>
+                <th scope="col">Default</th>
+                <th scope="col">What it does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>refresh_interval_seconds</code></td>
+                <td>180</td>
+                <td>
+                  How often usage is fetched, in whole seconds. Allowed range
+                  30–86400. The timer never runs faster than this. A failed
+                  request is retried inside that refresh (up to three attempts)
+                  only for transport errors and HTTP 408, 429, and 5xx.
+                </td>
+              </tr>
+              <tr>
+                <td><code>warn_threshold</code></td>
+                <td>80</td>
+                <td>
+                  Percent at which a meter turns the warn color and can raise a
+                  balloon. Clamped to 1–100. If this is higher than the
+                  critical threshold, the two values are swapped.
+                </td>
+              </tr>
+              <tr>
+                <td><code>critical_threshold</code></td>
+                <td>95</td>
+                <td>
+                  Percent at which a meter turns the critical color. Clamped to
+                  1–100.
+                </td>
+              </tr>
+              <tr>
+                <td><code>color_normal</code></td>
+                <td><span class="swatch" style="background-color: #e8eef7"></span> <code>E8EEF7</code></td>
+                <td>Tray color below the warn threshold. Six hex digits, with or without a leading <code>#</code>.</td>
+              </tr>
+              <tr>
+                <td><code>color_warn</code></td>
+                <td><span class="swatch" style="background-color: #e6b422"></span> <code>E6B422</code></td>
+                <td>Tray color from the warn threshold up to the critical threshold.</td>
+              </tr>
+              <tr>
+                <td><code>color_critical</code></td>
+                <td><span class="swatch" style="background-color: #e85d4c"></span> <code>E85D4C</code></td>
+                <td>Tray color at or above the critical threshold.</td>
+              </tr>
+              <tr>
+                <td><code>text_size</code></td>
+                <td>medium</td>
+                <td>
+                  Icon size: <code>small</code>, <code>medium</code>, or
+                  <code>large</code>. This changes how big the digits are
+                  inside the icon. The bitmap stays the size of the
+                  notification slot (16 px at 100% DPI, 20 at 125%, 24 at 150%,
+                  32 at 200%).
+                </td>
+              </tr>
+              <tr>
+                <td><code>start_with_windows</code></td>
+                <td>off</td>
+                <td>
+                  When on, writes a per-user
+                  <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>
+                  value named <code>CursorPlanUsageWindows</code>. Turning it
+                  off removes that value. No administrator rights are required.
+                </td>
+              </tr>
+              <tr>
+                <td>Theme</td>
+                <td>Windows app theme</td>
+                <td>
+                  Not a key in <code>settings.ini</code>. The popup and the
+                  settings window follow <code>AppsUseLightTheme</code>, so
+                  they are light or dark with Windows. Text and corners follow
+                  the monitor DPI.
+                </td>
+              </tr>
+              <tr>
+                <td><code>api_base_url</code></td>
+                <td><code>https://api2.cursor.sh</code></td>
+                <td>
+                  Stored in the file, not shown in the settings window. Only an
+                  <code>https://</code> URL is kept. Anything else is replaced
+                  with the default.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section install" id="install">
+        <div class="section-intro reveal">
+          <p class="kicker">Install</p>
+          <h2>Install on Windows</h2>
+          <p>
+            Tagged releases attach a per-user Inno Setup installer,
+            <code>CursorPlanUsageSetup.exe</code>, and the
+            <code>cursor-plan-usage-windows.exe</code> program. The installer
+            does not need administrator rights.
+          </p>
+        </div>
+        <div class="install-body reveal">
+          <div class="install-copy">
+            <ol>
+              <li>
+                Download
+                <a href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/releases/latest"><code>CursorPlanUsageSetup.exe</code> from the latest release</a>
+              </li>
+              <li>Run the installer. It does not ask for administrator rights</li>
+              <li>
+                It copies the app to
+                <code>%LOCALAPPDATA%\Programs\Cursor Plan Usage</code>
+              </li>
+              <li>Launch it. Left-click either tray icon for the popup</li>
+            </ol>
+            <p>
+              You can also copy <code>cursor-plan-usage-windows.exe</code>
+              anywhere and run it. One instance runs at a time. Drag each icon
+              out of the overflow if you want it on the taskbar.
+            </p>
+            <div class="cta-row">
+              <a
+                class="btn btn-primary"
+                href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/releases/latest"
+                >Download for Windows</a
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section feedback" id="feedback">
+        <div class="feedback-inner reveal">
+          <h2>Feedback</h2>
+          <p>
+            Found a bug or have an idea? Open it on
+            <span class="gh-inline"
+              ><svg class="gh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</span
+            >.
+          </p>
+          <div class="cta-row">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/issues/new?labels=bug&amp;title=Bug%3A%20"
+              >Report a bug</a
+            >
+            <a
+              class="btn btn-ghost"
+              href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/issues/new?labels=enhancement&amp;title=Feature%3A%20"
+              >Suggest a feature</a
+            >
+          </div>
+        </div>
+      </section>
+
+      <section class="section notes" id="notes">
+        <div class="note reveal" id="privacy">
+          <h2>Privacy</h2>
+          <p>
+            The access token stays in memory for that request and is wiped
+            before the fetch returns. It is never written to disk, to
+            <code>settings.ini</code>, or to the log. There is no telemetry.
+            The only network call is to <code>https://api2.cursor.sh</code>
+            (<code>GetCurrentPeriodUsage</code>, and best-effort
+            <code>GetPlanInfo</code>). The account email is not read and is
+            not shown. Logs in
+            <code>%APPDATA%\cursor-plan-usage-windows\app.log</code> are
+            redacted. The same rules are written up in the
+            <a href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/blob/main/README.md#privacy">README</a>.
+          </p>
+        </div>
+        <div class="note reveal">
+          <h2>Same numbers as the extension</h2>
+          <p>
+            The
+            <a href="https://codykoinabox.github.io/cursor-plan-usage/">Cursor Plan Usage</a>
+            extension shows these meters in the Cursor sidebar and status bar.
+            This Windows app does not include the extension’s git windows,
+            usage history, or CSV export. Source:
+            <a href="https://github.com/CodyKoInABox/cursor-plan-usage">CodyKoInABox/cursor-plan-usage</a>.
+          </p>
+        </div>
+        <div class="note reveal">
+          <h2>Open source</h2>
+          <p>
+            GPL-3.0 licensed and fully readable on
+            <a
+              class="gh-link"
+              href="https://github.com/CodyKoInABox/cursor-plan-usage-windows"
+              ><svg class="gh-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a
+            >. Audit it, fork it, or send a pull request.
+          </p>
+        </div>
+        <div class="note reveal">
+          <h2>Lightweight</h2>
+          <p>
+            A native Win32 program. HTTP uses WinHTTP. There is no Electron,
+            .NET, or separate dashboard. The popup does not run its own timer;
+            the numbers update when usage refreshes.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        <a href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/blob/main/LICENSE">GPL-3.0</a>
+        ·
+        <a href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/releases">Releases</a>
+        ·
+        <a href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/blob/main/README.md">README</a>
+        ·
+        <a href="https://codykoinabox.github.io/cursor-plan-usage/">Cursor extension</a>
+        · Created by
+        <a href="https://github.com/CodyKoInABox">CodyKoInABox</a>
+      </p>
+    </footer>
+
+    <script src="script.js" defer></script>
+  </body>
+</html>
