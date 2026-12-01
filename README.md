@@ -18,7 +18,7 @@ The icons are real notification-area icons, registered under fixed GUIDs, so Win
 
 The meter name and the number are drawn with a small pixel font, not Segoe UI. A 16 px notification slot (100% DPI) is too small for antialiased text to show both. The same shapes are scaled to the slot at 20, 24, and 32 px (125%, 150%, and 200% DPI).
 
-The popup and the settings window follow the Windows app theme, light or dark, and use Segoe UI Variable when it is installed, otherwise Segoe UI. Text sizes follow the monitor DPI. Corners are rounded. Neither window runs its own timer or animation; the numbers and the reset countdown update when the usage refreshes.
+The popup, the settings window, and the tray icons follow the Windows app theme. Theme in settings.ini is `system` by default, which reads `AppsUseLightTheme`. `light` and `dark` override that. The choice is read again when the popup opens and when Windows broadcasts `WM_SETTINGCHANGE` with `ImmersiveColorSet`. The windows use Segoe UI Variable when it is installed, otherwise Segoe UI. Text sizes follow the monitor DPI. Corners are rounded. Neither window runs its own timer or animation; the numbers and the reset countdown update when the usage refreshes.
 
 The popup shows:
 
@@ -30,7 +30,7 @@ The popup shows:
 - the last updated time
 - Refresh, Settings, and Exit
 
-A meter color that would disappear on the popup background is darkened or lightened so the number and the bar stay readable. The tray icons keep the configured color as-is.
+A meter color that would disappear on the popup background is darkened or lightened so the number and the bar stay readable. With the built-in colors, each tray icon uses a light tile in the light theme and a dark tile in the dark theme, and the digits are adjusted so they stay readable on that tile. A custom color, under Advanced colors in Settings, keeps the previous tile choice, which follows how dark the number is. Picking a color is optional.
 
 The pace line uses the extension's linear projection (`used / cycle progress × 100`) and the sidebar's 1% floor. Budget alerts still wait until 5%. The wording here is `At this pace: about X% by cycle end`; the extension sidebar says `~X% by cycle end`. Rounding matches: one decimal, and a trailing `.0` is omitted. On-demand spend uses the same formula when on-demand is fixed or unlimited. The extension sidebar does not project on-demand. The last-hour burn rate (`+N%/h`) is not shown; this app does not keep that window.
 
@@ -45,8 +45,9 @@ Settings are stored in `%APPDATA%\cursor-plan-usage-windows\settings.ini`. The f
 | Refresh interval | 180 seconds (allowed range 30–86400) |
 | Warn / critical thresholds | 80 and 95 |
 | Start with Windows | off |
+| Theme | `system`. Also `light` or `dark`. System follows `AppsUseLightTheme` and is checked again when the popup opens and on `ImmersiveColorSet`. |
 | Icon size | medium. Small, medium, and large change how big the digits are inside the icon. The bitmap itself matches the notification slot (16 px at 100% DPI, 20 at 125%, 24 at 150%, 32 at 200%) so Windows does not have to scale it. |
-| Colors | `E8EEF7`, `E6B422`, `E85D4C` |
+| Colors | `E8EEF7`, `E6B422`, `E85D4C`. These are the built-in colors and they follow the theme. Settings hides the swatches until Advanced colors is opened. |
 
 Start with Windows writes a per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value named `CursorPlanUsageWindows`. Turning it off removes that value. No administrator rights are required.
 
@@ -96,13 +97,15 @@ Dependencies are vendored: the SQLite amalgamation and the nlohmann/json single 
 
 ## What was verified where
 
-The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 282 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
+The portable core (JSON shape, billing-cycle math, thresholds, on-demand money, token parsing, redaction, settings, AES-GCM / AES-CBC unseal with an injected DPAPI function, and read-only SQLite including WAL) is compiled with g++ and covered by 307 unit tests on Linux. The same tests pass in GitHub Actions on Ubuntu and, under Visual Studio 2026 (MSVC 19.52), on `windows-latest`.
+
+On this Windows 10 machine the popup and the settings window were opened in the light app theme and the dark app theme. Changing `AppsUseLightTheme` and broadcasting `ImmersiveColorSet` while a window was open repainted it. Color swatches stay behind Advanced colors. 125% and 150% DPI were not part of that check.
 
 The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
 
 - dragging the CM and OM icons out of the overflow, and the same placement on Windows 11
 - DPAPI `CryptUnprotectData` against a real Cursor `Local State`
-- the popup and settings in a dark app theme, and at 125% and 150% DPI
+- the popup and settings at 125% and 150% DPI
 - the Inno Setup installer and the "start with Windows" registry value
 
 ## License

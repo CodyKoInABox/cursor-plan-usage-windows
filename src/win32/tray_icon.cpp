@@ -3,6 +3,7 @@
 #include "icon_renderer.hpp"
 #include "log.hpp"
 #include "settings.hpp"
+#include "theme.hpp"
 
 #include <shellapi.h>
 
@@ -37,6 +38,12 @@ std::wstring digitsFor(const std::string& text, double pct) {
     return L"--";
   }
   return std::to_wstring(cpu::jsRound(pct));
+}
+
+bool defaultIconPalette(const cpu::Settings& settings) {
+  const cpu::Settings defaults;
+  return settings.colorNormal == defaults.colorNormal && settings.colorWarn == defaults.colorWarn &&
+         settings.colorCritical == defaults.colorCritical;
 }
 
 int notificationSlot(int dpi) {
@@ -188,16 +195,22 @@ void TrayIcon::update(const cpu::PopupModel& model, const std::string& tooltip, 
   };
   const int edge = iconEdge();
   lastEdge_ = edge;
+  const bool lightTheme = resolvedLightTheme(settings.theme);
+  // Built-in colors pick a light tile in the light theme and a dark tile in the dark
+  // theme, so the digits stay readable without a manual color. A custom palette keeps
+  // the old tile choice, which follows the number color.
+  const int tile = defaultIconPalette(settings) ? (lightTheme ? 1 : 0) : -1;
   const std::wstring colorKey = widen(settings.colorNormal) + L"|" + widen(settings.colorWarn) + L"|" +
                                 widen(settings.colorCritical);
   for (int i = 0; i < 2; ++i) {
     Slot& slot = slots_[i];
     const std::wstring key = numbers[i] + L"|" + std::to_wstring(static_cast<int>(levels[i])) + L"|" + colorKey +
-                             L"|" + widen(settings.textSize) + L"|" + std::to_wstring(edge);
+                             L"|" + widen(settings.textSize) + L"|" + std::to_wstring(edge) + L"|" +
+                             std::to_wstring(tile);
     const bool visualChanged = key != slot.renderKey;
     if (visualChanged) {
       HICON next = renderMetricIcon(slot.label, numbers[i], colorFor(levels[i]), edge,
-                                   cpu::iconGlyphBias(settings_.textSize));
+                                   cpu::iconGlyphBias(settings_.textSize), tile);
       if (next) {
         if (slot.icon) {
           DestroyIcon(slot.icon);
@@ -309,8 +322,12 @@ LRESULT TrayIcon::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
       break;
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED:
-    case WM_SETTINGCHANGE:
       if (hasModel_ && !posting_ && iconEdge() != lastEdge_) {
+        update(model_, tooltipSource_, settings_);
+      }
+      return 0;
+    case WM_SETTINGCHANGE:
+      if (immersiveColorSet(wparam, lparam) && hasModel_ && !posting_) {
         update(model_, tooltipSource_, settings_);
       }
       return 0;

@@ -18,12 +18,14 @@ namespace cpu::win {
 // keeps the same shapes sharp at 16, 20, 24, and 32 px.
 // `glyphBias` is -1, 0, or 1 (small, medium, large). It changes the digit size
 // inside the bitmap. The bitmap itself should be the notification slot.
+// `tile` is -1 to pick a light or dark tile from the number color, 0 for a dark
+// tile, or 1 for a light tile. An explicit tile keeps the number readable on it.
 HICON renderMetricIcon(const std::wstring& label, const std::wstring& number, COLORREF color, int sizePx,
-                       int glyphBias = 0);
+                       int glyphBias = 0, int tile = -1);
 
 // Same pixels as renderMetricIcon, written to `pixels` (sizePx * sizePx). Used to
 // check the 16/20/24/32 artwork without going through an HICON.
 bool renderMetricPixels(const std::wstring& label, const std::wstring& number, COLORREF color, int sizePx,
-                        std::uint32_t* pixels, int glyphBias = 0);
+                        std::uint32_t* pixels, int glyphBias = 0, int tile = -1);
 
 }  // namespace cpu::win

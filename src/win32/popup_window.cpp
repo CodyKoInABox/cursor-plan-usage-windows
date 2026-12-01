@@ -155,6 +155,7 @@ int PopupWindow::hitButton(POINT pt) const {
 }
 
 void PopupWindow::relayout(bool keepOrigin) {
+  theme_.setPreference(settings_.theme);
   theme_.update(hwnd_);
   HDC dc = GetDC(hwnd_);
   layout_ = place(dc, false);
@@ -502,8 +503,13 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
       hide();
       return 0;
     case WM_DPICHANGED:
-    case WM_SETTINGCHANGE:
       if (IsWindowVisible(hwnd)) {
+        relayout(true);
+        InvalidateRect(hwnd, nullptr, FALSE);
+      }
+      return 0;
+    case WM_SETTINGCHANGE:
+      if (immersiveColorSet(wparam, lparam) && IsWindowVisible(hwnd)) {
         relayout(true);
         InvalidateRect(hwnd, nullptr, FALSE);
       }

@@ -85,6 +85,8 @@ struct Settings {
   int warnThreshold = 80;
   int criticalThreshold = 95;
   bool startWithWindows = false;
+  // system follows the Windows app theme. light and dark override it.
+  std::string theme = "system";
   std::string textSize = "medium";
   std::string colorNormal = "E8EEF7";
   std::string colorWarn = "E6B422";

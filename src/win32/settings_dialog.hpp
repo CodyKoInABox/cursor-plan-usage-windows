@@ -24,9 +24,13 @@ class SettingsDialog {
     RECT warn{};
     RECT critical{};
     RECT autostart{};
+    RECT themeSystem{};
+    RECT themeLight{};
+    RECT themeDark{};
     RECT small{};
     RECT medium{};
     RECT large{};
+    RECT advanced{};
     RECT colorNormal{};
     RECT colorWarn{};
     RECT colorCritical{};
@@ -60,6 +64,8 @@ class SettingsDialog {
   cpu::Settings settings_;
   Saved saved_;
   bool autostart_ = false;
+  int themeIndex_ = 0;
+  bool advanced_ = false;
   int sizeIndex_ = 1;
   int hot_ = 0;
   bool tracking_ = false;
