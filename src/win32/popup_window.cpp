@@ -247,7 +247,24 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
   const auto omLevel = cpu::levelFor(0, model_.omPct, std::nullopt, settings_.warnThreshold, settings_.criticalThreshold);
   meter(pad, L"Cursor Models", widen(model_.cmText), model_.cmText == "--" ? 0 : model_.cmPct, cmLevel);
   meter(pad + colW + colGap, L"Other Models", widen(model_.omText), model_.omText == "--" ? 0 : model_.omPct, omLevel);
-  y += scale(72, dpi);
+  y += scale(64, dpi);
+  if (!model_.cmForecast.empty() || !model_.omForecast.empty()) {
+    auto pace = [&](int x, const std::string& text) {
+      if (!draw || text.empty()) {
+        return;
+      }
+      RECT rc{x, y, x + colW, y + scale(34, dpi)};
+      HGDIOBJ old = SelectObject(dc, theme_.small);
+      SetTextColor(dc, theme_.muted);
+      DrawTextW(dc, widen(text).c_str(), -1, &rc, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+      SelectObject(dc, old);
+    };
+    pace(pad, model_.cmForecast);
+    pace(pad + colW + colGap, model_.omForecast);
+    y += scale(38, dpi);
+  } else {
+    y += scale(8, dpi);
+  }
 
   auto sectionLabel = [&](const wchar_t* label, const std::wstring& value) {
     if (!draw) {
@@ -334,6 +351,13 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
       }
     }
     y += scale(14, dpi);
+  }
+  if (!model_.onDemandForecast.empty()) {
+    if (draw) {
+      RECT rc{pad, y, width - pad, y + scale(18, dpi)};
+      textLine(dc, theme_.small, theme_.muted, widen(model_.onDemandForecast), rc, DT_LEFT);
+    }
+    y += scale(20, dpi);
   }
   y += scale(6, dpi);
 
