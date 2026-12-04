@@ -526,6 +526,8 @@ void testJwtRedactPathsSettings() {
   EXPECT(readFile(path).find("color_normal") == std::string::npos);
   EXPECT(readFile(path).find(kJwt) != std::string::npos);
   EXPECT(!loaded.hasPopupPosition);
+  EXPECT(!loaded.liteMode);
+  EXPECT(readFile(path).find("lite_mode=0") != std::string::npos);
   EXPECT(readFile(path).find("popup_x") == std::string::npos);
   auto again = cpu::loadSettings(path);
   EXPECT_EQ(again.apiBaseUrl, "https://api2.cursor.sh");
@@ -550,6 +552,25 @@ void testJwtRedactPathsSettings() {
       raw << "theme=Light\n";
     }
     EXPECT_EQ(cpu::loadSettings(themePath).theme, "light");
+  }
+
+  {
+    const auto litePath = (tmp / "lite.ini").string();
+    {
+      std::ofstream raw(litePath, std::ios::binary | std::ios::trunc);
+      raw << "lite_mode=YES\n";
+    }
+    EXPECT(cpu::loadSettings(litePath).liteMode);
+    {
+      std::ofstream raw(litePath, std::ios::binary | std::ios::trunc);
+      raw << "lite_mode=off\n";
+    }
+    EXPECT(!cpu::loadSettings(litePath).liteMode);
+    cpu::Settings lite = cpu::loadSettings(litePath);
+    lite.liteMode = true;
+    cpu::saveSettings(litePath, lite);
+    EXPECT(cpu::loadSettings(litePath).liteMode);
+    EXPECT(readFile(litePath).find("lite_mode=1") != std::string::npos);
   }
 
   settings.hasPopupPosition = true;

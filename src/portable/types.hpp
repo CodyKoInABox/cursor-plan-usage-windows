@@ -87,6 +87,8 @@ struct Settings {
   bool startWithWindows = false;
   // system follows the Windows app theme. light and dark override it.
   std::string theme = "system";
+  // Compact popup: Cursor and Other Models percents, bars, and pace lines only.
+  bool liteMode = false;
   // Screen coordinates of the popup after the user drops it. Absent until then.
   bool hasPopupPosition = false;
   int popupX = 0;

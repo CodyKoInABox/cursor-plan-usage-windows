@@ -152,6 +152,21 @@ struct App {
     popup.show(tracker.popup(nowMs()), tracker.settings());
   }
 
+  void toggleLite() {
+    cpu::Settings next = tracker.settings();
+    next.liteMode = !next.liteMode;
+    settings = next;
+    tracker.updateSettings(next);
+    try {
+      cpu::saveSettings(settingsPath, next);
+    } catch (...) {
+      cpu::logError("could not save settings");
+    }
+    if (popup.visible()) {
+      popup.show(tracker.popup(nowMs()), tracker.settings());
+    }
+  }
+
   void shutdown() {
     if (shuttingDown) {
       return;
@@ -280,6 +295,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   });
   app.popup.setActions([&] { app.request(true); }, [&] { app.settingsDialog.show(app.tracker.settings()); },
                        [&] { app.shutdown(); });
+  app.popup.setLiteToggle([&] { app.toggleLite(); });
   app.popup.setMoved([&](int x, int y) {
     cpu::Settings next = app.tracker.settings();
     next.hasPopupPosition = true;

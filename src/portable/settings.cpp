@@ -182,6 +182,8 @@ Settings loadSettings(const std::string& path) {
         settings.startWithWindows = parseBool(value, false);
       } else if (key == "theme") {
         settings.theme = value;
+      } else if (key == "lite_mode") {
+        settings.liteMode = parseBool(value, false);
       } else if (key == "popup_x") {
         popupX = std::stoi(value);
         sawPopupX = true;
@@ -219,6 +221,7 @@ void saveSettings(const std::string& path, const Settings& input) {
   out << "critical_threshold=" << settings.criticalThreshold << "\n";
   out << "start_with_windows=" << (settings.startWithWindows ? "1" : "0") << "\n";
   out << "theme=" << settings.theme << "\n";
+  out << "lite_mode=" << (settings.liteMode ? "1" : "0") << "\n";
   if (settings.hasPopupPosition) {
     out << "popup_x=" << settings.popupX << "\n";
     out << "popup_y=" << settings.popupY << "\n";
