@@ -139,6 +139,9 @@ void SettingsDialog::populate() {
 }
 
 void SettingsDialog::onSave() {
+  // Start from the copy taken in show(). The app merges this onto the live
+  // settings and keeps lite mode and the popup position from that live copy,
+  // because those can change while this dialog is open.
   cpu::Settings next = settings_;
   try {
     next.refreshIntervalSeconds = std::stoi(narrow(getText(interval_)));
