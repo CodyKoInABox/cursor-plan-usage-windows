@@ -127,7 +127,10 @@ struct App {
     }
   }
 
-  void onSettingsSaved(const cpu::Settings& next) {
+  void onSettingsSaved(const cpu::Settings& edited) {
+    // The dialog still holds the Settings it copied in show(). Lite mode and the
+    // popup position may have been saved since then, so take those from the tracker.
+    const cpu::Settings next = cpu::applySettingsDialog(tracker.settings(), edited);
     settings = next;
     tracker.updateSettings(next);
     try {

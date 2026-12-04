@@ -573,6 +573,54 @@ void testJwtRedactPathsSettings() {
     EXPECT(readFile(litePath).find("lite_mode=1") != std::string::npos);
   }
 
+  {
+    // The settings dialog copies Settings when it opens. Lite mode and a drag
+    // can land in the file before Save. Save must keep those and apply only
+    // the fields the dialog edits.
+    const auto racePath = (tmp / "dialog-race.ini").string();
+    cpu::Settings opened;
+    opened.refreshIntervalSeconds = 180;
+    opened.theme = "system";
+    cpu::saveSettings(racePath, opened);
+    cpu::Settings dialogCopy = cpu::loadSettings(racePath);
+    cpu::Settings live = dialogCopy;
+    live.liteMode = true;
+    live.hasPopupPosition = true;
+    live.popupX = 320;
+    live.popupY = 180;
+    cpu::saveSettings(racePath, live);
+    dialogCopy.refreshIntervalSeconds = 45;
+    dialogCopy.warnThreshold = 70;
+    dialogCopy.criticalThreshold = 90;
+    dialogCopy.startWithWindows = true;
+    dialogCopy.theme = "dark";
+    dialogCopy.liteMode = false;
+    dialogCopy.hasPopupPosition = false;
+    dialogCopy.popupX = 0;
+    dialogCopy.popupY = 0;
+    const cpu::Settings merged = cpu::applySettingsDialog(cpu::loadSettings(racePath), dialogCopy);
+    cpu::saveSettings(racePath, merged);
+    const auto saved = cpu::loadSettings(racePath);
+    EXPECT(saved.liteMode);
+    EXPECT(readFile(racePath).find("lite_mode=1") != std::string::npos);
+    EXPECT(saved.hasPopupPosition);
+    EXPECT(saved.popupX == 320);
+    EXPECT(saved.popupY == 180);
+    EXPECT(saved.refreshIntervalSeconds == 45);
+    EXPECT(saved.warnThreshold == 70);
+    EXPECT(saved.criticalThreshold == 90);
+    EXPECT(saved.startWithWindows);
+    EXPECT_EQ(saved.theme, "dark");
+    dialogCopy.refreshIntervalSeconds = 10;
+    dialogCopy.warnThreshold = 95;
+    dialogCopy.criticalThreshold = 80;
+    const auto clamped = cpu::applySettingsDialog(saved, dialogCopy);
+    EXPECT(clamped.liteMode);
+    EXPECT(clamped.refreshIntervalSeconds == 30);
+    EXPECT(clamped.warnThreshold == 80);
+    EXPECT(clamped.criticalThreshold == 95);
+  }
+
   settings.hasPopupPosition = true;
   settings.popupX = -120;
   settings.popupY = 40;

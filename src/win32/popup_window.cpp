@@ -951,21 +951,45 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
       InvalidateRect(hwnd, nullptr, FALSE);
       return 0;
     }
-    case WM_DPICHANGED:
-      if (auto* rc = reinterpret_cast<RECT*>(lparam)) {
-        const int suggestedW = rc->right - rc->left;
-        const int suggestedH = rc->bottom - rc->top;
-        if (suggestedW > 0 && suggestedH > 0) {
-          userW_ = suggestedW;
-          userH_ = suggestedH;
-          userSized_ = true;
-        }
+    case WM_DPICHANGED: {
+      // lParam is the window rectangle Windows suggests for the new monitor
+      // scale, including the new origin. Keeping the old top-left leaves the
+      // popup on the previous monitor's coordinates. A scale change is not a
+      // user resize, so userSized_ stays as it was.
+      auto* suggested = reinterpret_cast<RECT*>(lparam);
+      if (!suggested || !IsWindowVisible(hwnd)) {
+        return 0;
       }
-      if (IsWindowVisible(hwnd)) {
-        relayout(true);
-        InvalidateRect(hwnd, nullptr, FALSE);
+      int width = suggested->right - suggested->left;
+      int height = suggested->bottom - suggested->top;
+      if (width < 1 || height < 1) {
+        return 0;
       }
+      theme_.setPreference(settings_.theme);
+      theme_.update(hwnd);
+      const int minW = std::max(1, scale(300, theme_.dpi));
+      HDC dc = GetDC(hwnd);
+      const Layout measured = place(dc, false, std::max(width, minW), 0);
+      ReleaseDC(hwnd, dc);
+      cpu::clampPopupSize(width, height, minW, measured.height);
+      const bool wasUserSized = userSized_;
+      applyingLayout_ = true;
+      SetWindowPos(hwnd, HWND_TOPMOST, suggested->left, suggested->top, width, height, SWP_NOACTIVATE);
+      applyingLayout_ = false;
+      // WM_SIZE during SetWindowPos is ignored. Put the applied size back so a
+      // later size message does not treat this scale change as a user resize.
+      // A window the user already resized keeps that flag and the new pixels.
+      userSized_ = wasUserSized;
+      userW_ = width;
+      userH_ = height;
+      laidOut_ = true;
+      dc = GetDC(hwnd);
+      layout_ = place(dc, false, width, height);
+      ReleaseDC(hwnd, dc);
+      roundWindow(hwnd, scale(14, theme_.dpi));
+      InvalidateRect(hwnd, nullptr, FALSE);
       return 0;
+    }
     case WM_SETTINGCHANGE:
       if (immersiveColorSet(wparam, lparam) && IsWindowVisible(hwnd)) {
         relayout(true);

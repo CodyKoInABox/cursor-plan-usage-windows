@@ -144,6 +144,16 @@ Settings normalizeSettings(Settings settings) {
   return settings;
 }
 
+Settings applySettingsDialog(const Settings& current, const Settings& dialog) {
+  Settings next = current;
+  next.refreshIntervalSeconds = dialog.refreshIntervalSeconds;
+  next.warnThreshold = dialog.warnThreshold;
+  next.criticalThreshold = dialog.criticalThreshold;
+  next.startWithWindows = dialog.startWithWindows;
+  next.theme = dialog.theme;
+  return normalizeSettings(next);
+}
+
 Settings loadSettings(const std::string& path) {
   Settings settings;
   std::ifstream in(path);
