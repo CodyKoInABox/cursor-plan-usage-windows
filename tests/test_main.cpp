@@ -587,6 +587,22 @@ void testJwtRedactPathsSettings() {
   }
   EXPECT(!cpu::loadSettings(path).hasPopupPosition);
 
+  int clampedW = 100;
+  int clampedH = 50;
+  cpu::clampPopupSize(clampedW, clampedH, 300, 400);
+  EXPECT(clampedW == 300);
+  EXPECT(clampedH == 400);
+  clampedW = 500;
+  clampedH = 800;
+  cpu::clampPopupSize(clampedW, clampedH, 300, 400);
+  EXPECT(clampedW == 500);
+  EXPECT(clampedH == 800);
+  clampedW = 500;
+  clampedH = 100;
+  cpu::clampPopupSize(clampedW, clampedH, 300, 400);
+  EXPECT(clampedW == 500);
+  EXPECT(clampedH == 400);
+
   const cpu::ScreenRect work{0, 0, 1920, 1080};
   EXPECT(cpu::popupIntersects(10, 10, 100, 80, work));
   EXPECT(!cpu::popupIntersects(-5000, -5000, 400, 380, work));

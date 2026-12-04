@@ -27,6 +27,17 @@ inline bool popupIntersects(int x, int y, int width, int height, const ScreenRec
 
 // Pulls an edge to the screen edge when the popup is dropped within `threshold` pixels.
 // A corner snap happens when both axes qualify.
+// Keeps a resized popup at least as wide as the layout minimum and at least as
+// tall as the content measured at that width, so a shorter window cannot clip a line.
+inline void clampPopupSize(int& width, int& height, int minWidth, int contentHeight) {
+  if (width < minWidth) {
+    width = minWidth;
+  }
+  if (height < contentHeight) {
+    height = contentHeight;
+  }
+}
+
 inline void snapPopup(int& x, int& y, int width, int height, const ScreenRect& screen, int threshold) {
   if (threshold < 0 || width < 1 || height < 1) {
     return;
