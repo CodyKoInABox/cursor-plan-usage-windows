@@ -47,6 +47,7 @@ struct App {
   std::string settingsPath;
   std::string alertsPath;
   cpu::win::WinHttpClient http;
+  cpu::PlanCache planCache;
   cpu::win::TrayIcon tray;
   cpu::win::PopupWindow popup;
   cpu::win::SettingsDialog settingsDialog;
@@ -190,6 +191,7 @@ struct App {
       request.apiBaseUrl = current.apiBaseUrl;
       request.unseal = cpu::defaultUnsealOptions(request.stateDbPath);
       request.http = &http;
+      request.planCache = &planCache;
       request.cancelled = [this] { return stop.load(); };
       cpu::FetchResult result = cpu::fetchUsage(request);
       {

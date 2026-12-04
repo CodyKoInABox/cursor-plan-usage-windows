@@ -17,6 +17,12 @@
 #ifndef INTERNET_SCHEME_HTTPS
 #define INTERNET_SCHEME_HTTPS 2
 #endif
+#ifndef WINHTTP_OPTION_DISABLE_FEATURE
+#define WINHTTP_OPTION_DISABLE_FEATURE 63
+#endif
+#ifndef WINHTTP_DISABLE_COOKIES
+#define WINHTTP_DISABLE_COOKIES 0x00000001
+#endif
 
 #include <algorithm>
 
@@ -42,6 +48,58 @@ std::wstring winhttpError() {
 
 }  // namespace
 
+WinHttpClient::~WinHttpClient() {
+  closeConnection();
+  if (session_) {
+    WinHttpCloseHandle(static_cast<HINTERNET>(session_));
+    session_ = nullptr;
+  }
+}
+
+void WinHttpClient::closeConnection() {
+  if (connection_) {
+    WinHttpCloseHandle(static_cast<HINTERNET>(connection_));
+    connection_ = nullptr;
+  }
+  host_.clear();
+  port_ = 0;
+}
+
+bool WinHttpClient::ensureSession() {
+  if (session_) {
+    return true;
+  }
+  HINTERNET session = WinHttpOpen(L"CursorPlanUsage/0.1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                                  WINHTTP_NO_PROXY_BYPASS, 0);
+  if (!session) {
+    session = WinHttpOpen(L"CursorPlanUsage/0.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                          WINHTTP_NO_PROXY_BYPASS, 0);
+  }
+  if (!session) {
+    return false;
+  }
+  WinHttpSetTimeouts(session, 5000, 10000, 15000, 20000);
+  DWORD disable = WINHTTP_DISABLE_COOKIES;
+  WinHttpSetOption(session, WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof(disable));
+  session_ = session;
+  return true;
+}
+
+bool WinHttpClient::ensureConnection(const std::wstring& host, unsigned short port) {
+  if (connection_ && host_ == host && port_ == port) {
+    return true;
+  }
+  closeConnection();
+  HINTERNET connection = WinHttpConnect(static_cast<HINTERNET>(session_), host.c_str(), port, 0);
+  if (!connection) {
+    return false;
+  }
+  connection_ = connection;
+  host_ = host;
+  port_ = port;
+  return true;
+}
+
 cpu::HttpResponse WinHttpClient::request(const cpu::HttpRequest& req) {
   cpu::HttpResponse response;
   const std::wstring url = widen(req.url);
@@ -61,22 +119,12 @@ cpu::HttpResponse WinHttpClient::request(const cpu::HttpRequest& req) {
     return response;
   }
 
-  Handle session;
-  session.value = WinHttpOpen(L"CursorPlanUsage/0.1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-  if (!session.value) {
-    session.value = WinHttpOpen(L"CursorPlanUsage/0.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-  }
-  if (!session.value) {
+  if (!ensureSession()) {
     response.error = narrow(winhttpError());
     return response;
   }
-  WinHttpSetTimeouts(session.value, 5000, 10000, 15000, 20000);
-
-  Handle connect;
-  connect.value = WinHttpConnect(session.value, host, parts.nPort, 0);
-  if (!connect.value) {
+  const std::wstring hostName(host, parts.dwHostNameLength);
+  if (!ensureConnection(hostName, parts.nPort)) {
     response.error = narrow(winhttpError());
     return response;
   }
@@ -88,7 +136,7 @@ cpu::HttpResponse WinHttpClient::request(const cpu::HttpRequest& req) {
   const bool secure = parts.nScheme == INTERNET_SCHEME_HTTPS;
   const std::wstring method = widen(req.method.empty() ? "POST" : req.method);
   Handle http;
-  http.value = WinHttpOpenRequest(connect.value, method.c_str(), fullPath.c_str(), nullptr,
+  http.value = WinHttpOpenRequest(static_cast<HINTERNET>(connection_), method.c_str(), fullPath.c_str(), nullptr,
                                   WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                   secure ? WINHTTP_FLAG_SECURE : 0);
   if (!http.value) {
@@ -118,6 +166,8 @@ cpu::HttpResponse WinHttpClient::request(const cpu::HttpRequest& req) {
     headers.clear();
   }
   if (!sent || !WinHttpReceiveResponse(http.value, nullptr)) {
+    // The keep-alive connection may be dead. Drop it so the next call reconnects.
+    closeConnection();
     response.error = narrow(winhttpError());
     return response;
   }

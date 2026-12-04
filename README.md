@@ -63,7 +63,7 @@ The token stays in memory for that request and is wiped before the function retu
 ## Privacy
 
 - The access token is read into memory only.
-- The only network traffic is the usage request to `https://api2.cursor.sh` (`GetCurrentPeriodUsage`, and best-effort `GetPlanInfo`). There is no telemetry.
+- The only network traffic is the usage request to `https://api2.cursor.sh` (`GetCurrentPeriodUsage`, and best-effort `GetPlanInfo`). A successful plan response is reused for 30 minutes, including when a later plan request fails. There is no telemetry.
 - Logs in `%APPDATA%\cursor-plan-usage-windows\app.log` are redacted (tokens, sealed blobs, and email addresses).
 - The account email is not shown.
 - These endpoints are unofficial and can change. A bad response leaves the last numbers in the tooltip and the popup and puts a clear error in both.

@@ -163,9 +163,29 @@ FetchResult fetchUsage(const FetchRequest& request) {
   }
 
   std::string planBody;
-  const HttpResponse plan = postJson(*request.http, base + planPath, auth.accessToken);
-  if (plan.status == 200 && plan.error.empty()) {
-    planBody = plan.body;
+  const int64_t planNow = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::system_clock::now().time_since_epoch())
+                              .count();
+  const cpu::PlanCache* cache = request.planCache;
+  const bool planFresh = cache && !cache->body.empty() && cache->apiBase == base && request.planCacheTtlMs > 0 &&
+                         planNow >= cache->fetchedAtMs && planNow - cache->fetchedAtMs < request.planCacheTtlMs;
+  if (planFresh) {
+    planBody = cache->body;
+  } else {
+    if (cancelled(request)) {
+      return fail("cancelled", "Refresh cancelled.");
+    }
+    const HttpResponse plan = postJson(*request.http, base + planPath, auth.accessToken);
+    if (plan.status == 200 && plan.error.empty()) {
+      planBody = plan.body;
+      if (request.planCache) {
+        request.planCache->apiBase = base;
+        request.planCache->body = planBody;
+        request.planCache->fetchedAtMs = planNow;
+      }
+    } else if (cache && cache->apiBase == base && !cache->body.empty()) {
+      planBody = cache->body;
+    }
   }
 
   const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
