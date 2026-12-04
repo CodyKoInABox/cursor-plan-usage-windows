@@ -131,8 +131,10 @@ void PopupWindow::create(HINSTANCE instance, HWND owner) {
   wc.lpszClassName = L"CursorPlanUsagePopup";
   wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
   RegisterClassW(&wc);
-  hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, wc.lpszClassName, L"Cursor Plan Usage", WS_POPUP,
-                          0, 0, 0, 0, owner, nullptr, instance, this);
+  // WS_THICKFRAME lets WM_NCHITTEST size the window. WM_NCCALCSIZE keeps the
+  // client area equal to the window so the custom frame is the only border.
+  hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, wc.lpszClassName, L"Cursor Plan Usage",
+                          WS_POPUP | WS_THICKFRAME, 0, 0, 0, 0, owner, nullptr, instance, this);
 }
 
 void PopupWindow::destroy() {
@@ -284,9 +286,17 @@ int PopupWindow::hitButton(POINT pt) const {
 void PopupWindow::relayout(bool keepOrigin) {
   theme_.setPreference(settings_.theme);
   theme_.update(hwnd_);
+  const int minW = std::max(1, scale(300, theme_.dpi));
+  int width = userSized_ && userW_ > 0 ? userW_ : scale(400, theme_.dpi);
   HDC dc = GetDC(hwnd_);
-  layout_ = place(dc, false);
+  layout_ = place(dc, false, width, 0);
   ReleaseDC(hwnd_, dc);
+  int height = layout_.height;
+  if (userSized_ && userH_ > height) {
+    height = userH_;
+  }
+  width = layout_.width;
+  cpu::clampPopupSize(width, height, minW, layout_.height);
 
   RECT current{};
   GetWindowRect(hwnd_, &current);
@@ -295,42 +305,49 @@ void PopupWindow::relayout(bool keepOrigin) {
   if (!keepOrigin) {
     const bool savedOnScreen =
         settings_.hasPopupPosition &&
-        intersectsAnyMonitor(settings_.popupX, settings_.popupY, layout_.width, layout_.height);
+        intersectsAnyMonitor(settings_.popupX, settings_.popupY, width, height);
     if (savedOnScreen) {
       originX = settings_.popupX;
       originY = settings_.popupY;
     } else if (settings_.hasPopupPosition) {
-      placeAboveTray(originX, originY, layout_.width, layout_.height, scale(8, theme_.dpi));
+      placeAboveTray(originX, originY, width, height, scale(8, theme_.dpi));
     } else {
       RECT work{};
       SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
       POINT cursor{};
       GetCursorPos(&cursor);
-      originX = cursor.x - layout_.width / 2;
-      originY = cursor.y - layout_.height - scale(12, theme_.dpi);
+      originX = cursor.x - width / 2;
+      originY = cursor.y - height - scale(12, theme_.dpi);
       if (originY < work.top) {
         originY = cursor.y + scale(16, theme_.dpi);
       }
       if (originX < work.left) {
         originX = work.left;
       }
-      if (originX + layout_.width > work.right) {
-        originX = work.right - layout_.width;
+      if (originX + width > work.right) {
+        originX = work.right - width;
       }
-      if (originY + layout_.height > work.bottom) {
-        originY = work.bottom - layout_.height;
+      if (originY + height > work.bottom) {
+        originY = work.bottom - height;
       }
     }
   }
-  SetWindowPos(hwnd_, HWND_TOPMOST, originX, originY, layout_.width, layout_.height, SWP_NOACTIVATE);
+  applyingLayout_ = true;
+  SetWindowPos(hwnd_, HWND_TOPMOST, originX, originY, width, height, SWP_NOACTIVATE);
   roundWindow(hwnd_, scale(14, theme_.dpi));
+  applyingLayout_ = false;
+  userW_ = width;
+  userH_ = height;
+  laidOut_ = true;
 }
 
-PopupWindow::Layout PopupWindow::placeLite(HDC dc, bool draw) {
+PopupWindow::Layout PopupWindow::placeLite(HDC dc, bool draw, int width, int frameHeight) {
   Layout hit;
   const int dpi = theme_.dpi;
-  const int width = scale(400, dpi);
   const int pad = scale(20, dpi);
+  if (width < scale(300, dpi)) {
+    width = scale(300, dpi);
+  }
   hit.width = width;
   if (draw) {
     SetBkMode(dc, TRANSPARENT);
@@ -349,7 +366,7 @@ PopupWindow::Layout PopupWindow::placeLite(HDC dc, bool draw) {
   y += toggleH + scale(18, dpi);
 
   const int colGap = scale(16, dpi);
-  const int colW = (width - pad * 2 - colGap) / 2;
+  const int colW = std::max(1, (width - pad * 2 - colGap) / 2);
   auto meter = [&](int x, const wchar_t* label, const std::wstring& value, double pct, cpu::AlertLevel level) {
     const COLORREF color = meterColor(level);
     if (!draw) {
@@ -367,6 +384,9 @@ PopupWindow::Layout PopupWindow::placeLite(HDC dc, bool draw) {
     if (pct > 0 && fillW < scale(3, dpi)) {
       fillW = scale(3, dpi);
     }
+    if (fillW > span) {
+      fillW = span;
+    }
     if (fillW > 0) {
       RECT done = bar;
       done.right = done.left + fillW;
@@ -381,39 +401,49 @@ PopupWindow::Layout PopupWindow::placeLite(HDC dc, bool draw) {
   meter(pad + colW + colGap, L"Other Models", widen(model_.omText), model_.omText == "--" ? 0 : model_.omPct, omLevel);
   y += scale(64, dpi);
   if (!model_.cmForecast.empty() || !model_.omForecast.empty()) {
-    auto pace = [&](int x, const std::string& text) {
-      if (!draw || text.empty()) {
-        return;
-      }
-      RECT rc{x, y, x + colW, y + scale(34, dpi)};
-      HGDIOBJ old = SelectObject(dc, theme_.small);
-      SetTextColor(dc, theme_.muted);
-      DrawTextW(dc, widen(text).c_str(), -1, &rc, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
-      SelectObject(dc, old);
-    };
-    pace(pad, model_.cmForecast);
-    pace(pad + colW + colGap, model_.omForecast);
-    y += scale(38, dpi);
+    const std::wstring cmPace = widen(model_.cmForecast);
+    const std::wstring omPace = widen(model_.omForecast);
+    const int leftH = cmPace.empty() ? 0 : wrappedHeight(dc, theme_.small, cmPace, colW);
+    const int rightH = omPace.empty() ? 0 : wrappedHeight(dc, theme_.small, omPace, colW);
+    const int paceH = std::max(scale(34, dpi), std::max(leftH, rightH));
+    if (draw) {
+      auto pace = [&](int x, const std::wstring& text) {
+        if (text.empty()) {
+          return;
+        }
+        RECT rc{x, y, x + colW, y + paceH};
+        HGDIOBJ old = SelectObject(dc, theme_.small);
+        SetTextColor(dc, theme_.muted);
+        DrawTextW(dc, text.c_str(), -1, &rc, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+        SelectObject(dc, old);
+      };
+      pace(pad, cmPace);
+      pace(pad + colW + colGap, omPace);
+    }
+    y += paceH + scale(4, dpi);
   } else {
     y += scale(8, dpi);
   }
   y += pad;
+  const int frameH = frameHeight > y ? frameHeight : y;
   if (draw) {
-    RECT frame{0, 0, width, y};
+    RECT frame{0, 0, width, frameH};
     strokeRoundRect(dc, frame, scale(14, dpi), theme_.linePen);
   }
-  hit.height = y;
+  hit.height = frameH;
   return hit;
 }
 
-PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
+PopupWindow::Layout PopupWindow::place(HDC dc, bool draw, int width, int frameHeight) {
   if (settings_.liteMode) {
-    return placeLite(dc, draw);
+    return placeLite(dc, draw, width, frameHeight);
   }
   Layout hit;
   const int dpi = theme_.dpi;
-  const int width = scale(400, dpi);
   const int pad = scale(20, dpi);
+  if (width < scale(300, dpi)) {
+    width = scale(300, dpi);
+  }
   hit.width = width;
   if (draw) {
     SetBkMode(dc, TRANSPARENT);
@@ -438,11 +468,17 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
     textLine(dc, theme_.small, theme_.text, L"Lite", hit.lite, DT_CENTER);
   }
   y += scale(26, dpi);
+  const int headlineW = std::max(1, width - pad * 2);
+  const int headlineH = std::max(scale(22, dpi), wrappedHeight(dc, theme_.title, headline, headlineW));
   if (draw) {
-    RECT rc{pad, y, width - pad, y + scale(22, dpi)};
-    textLine(dc, theme_.title, theme_.text, headline, rc, DT_LEFT);
+    RECT rc{pad, y, width - pad, y + headlineH};
+    if (headlineH > scale(22, dpi)) {
+      wrappedText(dc, theme_.title, theme_.text, headline, rc);
+    } else {
+      textLine(dc, theme_.title, theme_.text, headline, rc, DT_LEFT);
+    }
   }
-  y += scale(28, dpi);
+  y += headlineH + scale(6, dpi);
   hit.drag = RECT{0, 0, width, y};
 
   const int colGap = scale(16, dpi);
@@ -477,19 +513,26 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
   meter(pad + colW + colGap, L"Other Models", widen(model_.omText), model_.omText == "--" ? 0 : model_.omPct, omLevel);
   y += scale(64, dpi);
   if (!model_.cmForecast.empty() || !model_.omForecast.empty()) {
-    auto pace = [&](int x, const std::string& text) {
-      if (!draw || text.empty()) {
-        return;
-      }
-      RECT rc{x, y, x + colW, y + scale(34, dpi)};
-      HGDIOBJ old = SelectObject(dc, theme_.small);
-      SetTextColor(dc, theme_.muted);
-      DrawTextW(dc, widen(text).c_str(), -1, &rc, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
-      SelectObject(dc, old);
-    };
-    pace(pad, model_.cmForecast);
-    pace(pad + colW + colGap, model_.omForecast);
-    y += scale(38, dpi);
+    const std::wstring cmPace = widen(model_.cmForecast);
+    const std::wstring omPace = widen(model_.omForecast);
+    const int leftH = cmPace.empty() ? 0 : wrappedHeight(dc, theme_.small, cmPace, colW);
+    const int rightH = omPace.empty() ? 0 : wrappedHeight(dc, theme_.small, omPace, colW);
+    const int paceH = std::max(scale(34, dpi), std::max(leftH, rightH));
+    if (draw) {
+      auto pace = [&](int x, const std::wstring& text) {
+        if (text.empty()) {
+          return;
+        }
+        RECT rc{x, y, x + colW, y + paceH};
+        HGDIOBJ old = SelectObject(dc, theme_.small);
+        SetTextColor(dc, theme_.muted);
+        DrawTextW(dc, text.c_str(), -1, &rc, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+        SelectObject(dc, old);
+      };
+      pace(pad, cmPace);
+      pace(pad + colW + colGap, omPace);
+    }
+    y += paceH + scale(4, dpi);
   } else {
     y += scale(8, dpi);
   }
@@ -538,25 +581,44 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
     }
     cycle += widen(model_.countdown);
   }
+  const int cycleH = std::max(scale(20, dpi), cycle.empty() ? 0 : wrappedHeight(dc, theme_.body, cycle, std::max(1, width - pad * 2)));
   if (draw) {
-    RECT rc{pad, y, width - pad, y + scale(20, dpi)};
-    textLine(dc, theme_.body, theme_.text, cycle, rc, DT_LEFT);
+    RECT rc{pad, y, width - pad, y + cycleH};
+    if (cycleH > scale(20, dpi)) {
+      wrappedText(dc, theme_.body, theme_.text, cycle, rc);
+    } else {
+      textLine(dc, theme_.body, theme_.text, cycle, rc, DT_LEFT);
+    }
   }
-  y += scale(28, dpi);
+  y += cycleH + scale(8, dpi);
 
   sectionLabel(L"On-demand", L"");
   y += scale(18, dpi);
+  const std::wstring demand = widen(model_.onDemandHeadline);
+  const int demandH =
+      std::max(scale(22, dpi), demand.empty() ? 0 : wrappedHeight(dc, theme_.title, demand, std::max(1, width - pad * 2)));
   if (draw) {
-    RECT rc{pad, y, width - pad, y + scale(22, dpi)};
-    textLine(dc, theme_.title, theme_.text, widen(model_.onDemandHeadline), rc, DT_LEFT);
-  }
-  y += scale(24, dpi);
-  if (!model_.onDemandDetail.empty()) {
-    if (draw) {
-      RECT rc{pad, y, width - pad, y + scale(18, dpi)};
-      textLine(dc, theme_.small, theme_.muted, widen(model_.onDemandDetail), rc, DT_LEFT);
+    RECT rc{pad, y, width - pad, y + demandH};
+    if (demandH > scale(22, dpi)) {
+      wrappedText(dc, theme_.title, theme_.text, demand, rc);
+    } else {
+      textLine(dc, theme_.title, theme_.text, demand, rc, DT_LEFT);
     }
-    y += scale(20, dpi);
+  }
+  y += demandH + scale(2, dpi);
+  if (!model_.onDemandDetail.empty()) {
+    const std::wstring detail = widen(model_.onDemandDetail);
+    const int detailH =
+        std::max(scale(18, dpi), wrappedHeight(dc, theme_.small, detail, std::max(1, width - pad * 2)));
+    if (draw) {
+      RECT rc{pad, y, width - pad, y + detailH};
+      if (detailH > scale(18, dpi)) {
+        wrappedText(dc, theme_.small, theme_.muted, detail, rc);
+      } else {
+        textLine(dc, theme_.small, theme_.muted, detail, rc, DT_LEFT);
+      }
+    }
+    y += detailH + scale(2, dpi);
   }
   if (model_.onDemandBar) {
     const auto odLevel = cpu::levelFor(0, 0, model_.onDemandPct, settings_.warnThreshold, settings_.criticalThreshold);
@@ -581,11 +643,14 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
     y += scale(14, dpi);
   }
   if (!model_.onDemandForecast.empty()) {
+    const std::wstring forecast = widen(model_.onDemandForecast);
+    const int forecastH =
+        std::max(scale(18, dpi), wrappedHeight(dc, theme_.small, forecast, std::max(1, width - pad * 2)));
     if (draw) {
-      RECT rc{pad, y, width - pad, y + scale(18, dpi)};
-      textLine(dc, theme_.small, theme_.muted, widen(model_.onDemandForecast), rc, DT_LEFT);
+      RECT rc{pad, y, width - pad, y + forecastH};
+      wrappedText(dc, theme_.small, theme_.muted, forecast, rc);
     }
-    y += scale(20, dpi);
+    y += forecastH + scale(2, dpi);
   }
   y += scale(6, dpi);
 
@@ -618,10 +683,16 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
   y += scale(8, dpi);
   const int buttonH = scale(34, dpi);
   const int buttonGap = scale(8, dpi);
-  const int buttonW = (width - pad * 2 - buttonGap * 2) / 3;
-  hit.refresh = RECT{pad, y, pad + buttonW, y + buttonH};
-  hit.settings = RECT{pad + buttonW + buttonGap, y, pad + buttonW * 2 + buttonGap, y + buttonH};
-  hit.exit = RECT{pad + (buttonW + buttonGap) * 2, y, pad + buttonW * 3 + buttonGap * 2, y + buttonH};
+  const int buttonW = std::max(1, (width - pad * 2 - buttonGap * 2) / 3);
+  const int naturalH = y + buttonH + pad;
+  int buttonTop = y;
+  if (frameHeight > naturalH) {
+    buttonTop = frameHeight - pad - buttonH;
+  }
+  hit.refresh = RECT{pad, buttonTop, pad + buttonW, buttonTop + buttonH};
+  hit.settings = RECT{pad + buttonW + buttonGap, buttonTop, pad + buttonW * 2 + buttonGap, buttonTop + buttonH};
+  hit.exit = RECT{pad + (buttonW + buttonGap) * 2, buttonTop, pad + buttonW * 3 + buttonGap * 2, buttonTop + buttonH};
+  const int frameH = frameHeight > naturalH ? frameHeight : naturalH;
   if (draw) {
     auto button = [&](const RECT& rc, const wchar_t* label, int id) {
       const bool hot = hot_ == id;
@@ -631,11 +702,10 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
     button(hit.refresh, L"Refresh", kRefresh);
     button(hit.settings, L"Settings", kSettings);
     button(hit.exit, L"Exit", kExit);
-    RECT frame{0, 0, width, y + buttonH + pad};
+    RECT frame{0, 0, width, frameH};
     strokeRoundRect(dc, frame, scale(14, dpi), theme_.linePen);
   }
-  y += buttonH + pad;
-  hit.height = y;
+  hit.height = frameH;
   return hit;
 }
 
@@ -670,7 +740,7 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
       if (bufferDc_ && buffer_) {
         RECT all{0, 0, width, height};
         FillRect(bufferDc_, &all, theme_.windowBrush);
-        layout_ = place(bufferDc_, true);
+        layout_ = place(bufferDc_, true, width, height);
         BitBlt(dc, 0, 0, width, height, bufferDc_, 0, 0, SRCCOPY);
       }
       EndPaint(hwnd, &ps);
@@ -768,7 +838,129 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case WM_CLOSE:
       hide();
       return 0;
+    case WM_NCCALCSIZE:
+      // The thick frame is only a hit target. The client covers the whole window.
+      return 0;
+    case WM_NCHITTEST: {
+      POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      RECT wr{};
+      GetWindowRect(hwnd, &wr);
+      const int grip = std::max(6, scale(8, theme_.dpi));
+      const bool left = pt.x < wr.left + grip;
+      const bool right = pt.x >= wr.right - grip;
+      const bool top = pt.y < wr.top + grip;
+      const bool bottom = pt.y >= wr.bottom - grip;
+      if (top && left) {
+        return HTTOPLEFT;
+      }
+      if (top && right) {
+        return HTTOPRIGHT;
+      }
+      if (bottom && left) {
+        return HTBOTTOMLEFT;
+      }
+      if (bottom && right) {
+        return HTBOTTOMRIGHT;
+      }
+      if (left) {
+        return HTLEFT;
+      }
+      if (right) {
+        return HTRIGHT;
+      }
+      if (top) {
+        return HTTOP;
+      }
+      if (bottom) {
+        return HTBOTTOM;
+      }
+      return HTCLIENT;
+    }
+    case WM_GETMINMAXINFO: {
+      auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+      if (info) {
+        info->ptMinTrackSize.x = std::max(1, scale(300, theme_.dpi));
+        info->ptMinTrackSize.y = std::max(1, scale(180, theme_.dpi));
+      }
+      return 0;
+    }
+    case WM_SIZING: {
+      auto* rc = reinterpret_cast<RECT*>(lparam);
+      if (!rc) {
+        return TRUE;
+      }
+      const int minW = std::max(1, scale(300, theme_.dpi));
+      int width = rc->right - rc->left;
+      int height = rc->bottom - rc->top;
+      const bool fromLeft = wparam == WMSZ_LEFT || wparam == WMSZ_TOPLEFT || wparam == WMSZ_BOTTOMLEFT;
+      const bool fromTop = wparam == WMSZ_TOP || wparam == WMSZ_TOPLEFT || wparam == WMSZ_TOPRIGHT;
+      if (width < minW) {
+        if (fromLeft) {
+          rc->left = rc->right - minW;
+        } else {
+          rc->right = rc->left + minW;
+        }
+        width = minW;
+      }
+      HDC dc = GetDC(hwnd);
+      const Layout measured = place(dc, false, width, 0);
+      ReleaseDC(hwnd, dc);
+      cpu::clampPopupSize(width, height, minW, measured.height);
+      if (rc->bottom - rc->top < height) {
+        if (fromTop) {
+          rc->top = rc->bottom - height;
+        } else {
+          rc->bottom = rc->top + height;
+        }
+      }
+      return TRUE;
+    }
+    case WM_SIZE: {
+      // CreateWindow can size a thick frame to the minimum before the first
+      // layout. That is not the user dragging an edge.
+      if (applyingLayout_ || !laidOut_ || wparam == SIZE_MINIMIZED) {
+        return 0;
+      }
+      int w = static_cast<int>(LOWORD(lparam));
+      int h = static_cast<int>(HIWORD(lparam));
+      if (w < 1 || h < 1) {
+        return 0;
+      }
+      const int minW = std::max(1, scale(300, theme_.dpi));
+      HDC dc = GetDC(hwnd);
+      const Layout measured = place(dc, false, std::max(w, minW), 0);
+      ReleaseDC(hwnd, dc);
+      const int contentH = measured.height;
+      if (w < minW || h < contentH) {
+        int nh = h;
+        cpu::clampPopupSize(w, nh, minW, contentH);
+        applyingLayout_ = true;
+        SetWindowPos(hwnd, nullptr, 0, 0, w, nh, SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER);
+        applyingLayout_ = false;
+        h = nh;
+      }
+      if (w != userW_ || h != userH_) {
+        userSized_ = true;
+      }
+      userW_ = w;
+      userH_ = h;
+      dc = GetDC(hwnd);
+      layout_ = place(dc, false, w, h);
+      ReleaseDC(hwnd, dc);
+      roundWindow(hwnd, scale(14, theme_.dpi));
+      InvalidateRect(hwnd, nullptr, FALSE);
+      return 0;
+    }
     case WM_DPICHANGED:
+      if (auto* rc = reinterpret_cast<RECT*>(lparam)) {
+        const int suggestedW = rc->right - rc->left;
+        const int suggestedH = rc->bottom - rc->top;
+        if (suggestedW > 0 && suggestedH > 0) {
+          userW_ = suggestedW;
+          userH_ = suggestedH;
+          userSized_ = true;
+        }
+      }
       if (IsWindowVisible(hwnd)) {
         relayout(true);
         InvalidateRect(hwnd, nullptr, FALSE);
