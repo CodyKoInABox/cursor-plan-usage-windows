@@ -27,6 +27,9 @@ The popup shows:
 - when on-demand is on, the same pace applied to spend, for example `At this pace: about $13.60 / $20.00 by cycle end`
 - the last updated time
 - Refresh, Settings, and Exit
+- a Lite button in the title row
+
+Lite mode keeps only the Cursor Models and Other Models percentages, their progress bars, and each pace line, plus a Full button that returns to the full popup. Headers, billing cycle, on-demand, the update time, errors, and the other buttons are hidden. The choice is saved as `lite_mode` in settings.ini and restored the next time the popup opens.
 
 A meter color that would disappear on the popup background is darkened or lightened so the number and the bar stay readable. The popup uses the built-in colors. The tray icon stays the logo.
 
@@ -44,6 +47,7 @@ Settings are stored in `%APPDATA%\cursor-plan-usage-windows\settings.ini`. The f
 | Warn / critical thresholds | 80 and 95 |
 | Start with Windows | off |
 | Theme | `system`. Also `light` or `dark`. System follows `AppsUseLightTheme` and is checked again when the popup opens and on `ImmersiveColorSet`. |
+| Lite mode | off. `lite_mode` is `1` after the Lite button is used. The popup then shows only the two meters, their bars, and their pace lines. |
 | Popup position | unset, so the popup opens by the pointer. After a drag, `popup_x` and `popup_y` are screen pixels. A position that misses every monitor is ignored and the popup opens above the tray. |
 
 Icon text size and icon colors are not settings. Older files may still contain `text_size`, `color_normal`, `color_warn`, and `color_critical`. Those keys are ignored. The popup keeps the built-in colors, adjusted so they stay readable on the theme.

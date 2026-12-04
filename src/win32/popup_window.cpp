@@ -15,6 +15,7 @@ namespace {
 constexpr int kRefresh = 1;
 constexpr int kSettings = 2;
 constexpr int kExit = 3;
+constexpr int kLite = 4;
 
 void textLine(HDC dc, HFONT font, COLORREF color, const std::wstring& text, RECT rc, UINT format) {
   HGDIOBJ old = SelectObject(dc, font);
@@ -159,6 +160,8 @@ void PopupWindow::setActions(Action refresh, Action settings, Action exit) {
   onExit_ = std::move(exit);
 }
 
+void PopupWindow::setLiteToggle(Action toggle) { onLite_ = std::move(toggle); }
+
 void PopupWindow::setMoved(std::function<void(int, int)> moved) { onMoved_ = std::move(moved); }
 
 bool PopupWindow::visible() const { return hwnd_ && IsWindowVisible(hwnd_); }
@@ -263,6 +266,9 @@ void PopupWindow::finishDrag() {
 }
 
 int PopupWindow::hitButton(POINT pt) const {
+  if (PtInRect(&layout_.lite, pt)) {
+    return kLite;
+  }
   if (PtInRect(&layout_.refresh, pt)) {
     return kRefresh;
   }
@@ -320,7 +326,90 @@ void PopupWindow::relayout(bool keepOrigin) {
   roundWindow(hwnd_, scale(14, theme_.dpi));
 }
 
+PopupWindow::Layout PopupWindow::placeLite(HDC dc, bool draw) {
+  Layout hit;
+  const int dpi = theme_.dpi;
+  const int width = scale(400, dpi);
+  const int pad = scale(20, dpi);
+  hit.width = width;
+  if (draw) {
+    SetBkMode(dc, TRANSPARENT);
+  }
+
+  int y = pad;
+  const int toggleH = scale(28, dpi);
+  const int toggleW = scale(72, dpi);
+  hit.lite = RECT{width - pad - toggleW, y, width - pad, y + toggleH};
+  hit.drag = RECT{0, 0, hit.lite.left, y + toggleH};
+  if (draw) {
+    const bool hot = hot_ == kLite;
+    paintRoundRect(dc, hit.lite, scale(8, dpi), hot ? theme_.buttonHotBrush : theme_.buttonBrush);
+    textLine(dc, theme_.body, theme_.text, L"Full", hit.lite, DT_CENTER);
+  }
+  y += toggleH + scale(18, dpi);
+
+  const int colGap = scale(16, dpi);
+  const int colW = (width - pad * 2 - colGap) / 2;
+  auto meter = [&](int x, const wchar_t* label, const std::wstring& value, double pct, cpu::AlertLevel level) {
+    const COLORREF color = meterColor(level);
+    if (!draw) {
+      return;
+    }
+    RECT labelRc{x, y, x + colW, y + scale(16, dpi)};
+    textLine(dc, theme_.small, theme_.muted, label, labelRc, DT_LEFT);
+    RECT valueRc{x, y + scale(16, dpi), x + colW, y + scale(50, dpi)};
+    textLine(dc, theme_.hero, color, value, valueRc, DT_LEFT);
+    RECT bar{x, y + scale(54, dpi), x + colW, y + scale(60, dpi)};
+    const int radius = scale(6, dpi);
+    paintRoundRect(dc, bar, radius, theme_.trackBrush);
+    const int span = bar.right - bar.left;
+    int fillW = static_cast<int>(span * std::clamp(pct, 0.0, 100.0) / 100.0);
+    if (pct > 0 && fillW < scale(3, dpi)) {
+      fillW = scale(3, dpi);
+    }
+    if (fillW > 0) {
+      RECT done = bar;
+      done.right = done.left + fillW;
+      HBRUSH fill = CreateSolidBrush(color);
+      paintRoundRect(dc, done, radius, fill);
+      DeleteObject(fill);
+    }
+  };
+  const auto cmLevel = cpu::levelFor(model_.cmPct, 0, std::nullopt, settings_.warnThreshold, settings_.criticalThreshold);
+  const auto omLevel = cpu::levelFor(0, model_.omPct, std::nullopt, settings_.warnThreshold, settings_.criticalThreshold);
+  meter(pad, L"Cursor Models", widen(model_.cmText), model_.cmText == "--" ? 0 : model_.cmPct, cmLevel);
+  meter(pad + colW + colGap, L"Other Models", widen(model_.omText), model_.omText == "--" ? 0 : model_.omPct, omLevel);
+  y += scale(64, dpi);
+  if (!model_.cmForecast.empty() || !model_.omForecast.empty()) {
+    auto pace = [&](int x, const std::string& text) {
+      if (!draw || text.empty()) {
+        return;
+      }
+      RECT rc{x, y, x + colW, y + scale(34, dpi)};
+      HGDIOBJ old = SelectObject(dc, theme_.small);
+      SetTextColor(dc, theme_.muted);
+      DrawTextW(dc, widen(text).c_str(), -1, &rc, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+      SelectObject(dc, old);
+    };
+    pace(pad, model_.cmForecast);
+    pace(pad + colW + colGap, model_.omForecast);
+    y += scale(38, dpi);
+  } else {
+    y += scale(8, dpi);
+  }
+  y += pad;
+  if (draw) {
+    RECT frame{0, 0, width, y};
+    strokeRoundRect(dc, frame, scale(14, dpi), theme_.linePen);
+  }
+  hit.height = y;
+  return hit;
+}
+
 PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
+  if (settings_.liteMode) {
+    return placeLite(dc, draw);
+  }
   Layout hit;
   const int dpi = theme_.dpi;
   const int width = scale(400, dpi);
@@ -338,11 +427,17 @@ PopupWindow::Layout PopupWindow::place(HDC dc, bool draw) {
     eyebrow = headline.substr(0, dash);
     headline = headline.substr(dash + 3);
   }
+  const int toggleW = scale(64, dpi);
+  const int toggleH = scale(22, dpi);
+  hit.lite = RECT{width - pad - toggleW, y, width - pad, y + toggleH};
   if (draw) {
-    RECT rc{pad, y, width - pad, y + scale(16, dpi)};
+    RECT rc{pad, y, hit.lite.left - scale(8, dpi), y + toggleH};
     textLine(dc, theme_.small, theme_.muted, eyebrow, rc, DT_LEFT);
+    const bool hot = hot_ == kLite;
+    paintRoundRect(dc, hit.lite, scale(8, dpi), hot ? theme_.buttonHotBrush : theme_.buttonBrush);
+    textLine(dc, theme_.small, theme_.text, L"Lite", hit.lite, DT_CENTER);
   }
-  y += scale(18, dpi);
+  y += scale(26, dpi);
   if (draw) {
     RECT rc{pad, y, width - pad, y + scale(22, dpi)};
     textLine(dc, theme_.title, theme_.text, headline, rc, DT_LEFT);
@@ -647,6 +742,11 @@ LRESULT PopupWindow::handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         case kExit:
           if (onExit_) {
             onExit_();
+          }
+          break;
+        case kLite:
+          if (onLite_) {
+            onLite_();
           }
           break;
         default:

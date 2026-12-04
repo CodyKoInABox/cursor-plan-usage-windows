@@ -18,6 +18,8 @@ class PopupWindow {
   void hide();
   bool visible() const;
   void setActions(Action refresh, Action settings, Action exit);
+  // Switches between the full popup and the compact meter view.
+  void setLiteToggle(Action toggle);
   // Called with the screen position after the user drops the popup.
   void setMoved(std::function<void(int x, int y)> moved);
 
@@ -28,6 +30,7 @@ class PopupWindow {
     RECT refresh{};
     RECT settings{};
     RECT exit{};
+    RECT lite{};
     RECT drag{};
   };
 
@@ -35,6 +38,7 @@ class PopupWindow {
   LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
   void relayout(bool keepOrigin);
   Layout place(HDC dc, bool draw);
+  Layout placeLite(HDC dc, bool draw);
   void ensureBuffer(int width, int height);
   int hitButton(POINT pt) const;
   void beginDrag(POINT client);
@@ -50,6 +54,7 @@ class PopupWindow {
   Action onRefresh_;
   Action onSettings_;
   Action onExit_;
+  Action onLite_;
   std::function<void(int, int)> onMoved_;
   bool dragging_ = false;
   int grabX_ = 0;
