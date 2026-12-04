@@ -946,6 +946,27 @@ void testStateDbAndFetch() {
   }
   EXPECT(sleeps == 0);
 
+  cpu::PlanCache planCache;
+  fetch.planCache = &planCache;
+  http.seen.clear();
+  auto cachedFirst = cpu::fetchUsage(fetch);
+  EXPECT(cachedFirst.ok);
+  EXPECT(http.seen.size() == 2);
+  EXPECT_EQ(cachedFirst.snapshot.planName, "Pro");
+  http.seen.clear();
+  auto cachedSecond = cpu::fetchUsage(fetch);
+  EXPECT(cachedSecond.ok);
+  EXPECT(http.seen.size() == 1);
+  EXPECT(http.seen[0].url.find("GetCurrentPeriodUsage") != std::string::npos);
+  EXPECT_EQ(cachedSecond.snapshot.planName, "Pro");
+  planCache.fetchedAtMs -= 31LL * 60 * 1000;
+  http.seen.clear();
+  auto cachedExpired = cpu::fetchUsage(fetch);
+  EXPECT(cachedExpired.ok);
+  EXPECT(http.seen.size() == 2);
+  EXPECT_EQ(cachedExpired.snapshot.planName, "Pro");
+  fetch.planCache = nullptr;
+
   FakeHttp denied;
   denied.handle = [](const cpu::HttpRequest&) {
     cpu::HttpResponse response;

@@ -8,6 +8,7 @@
 #include <sqlite3.h>
 
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <random>
 #include <system_error>
@@ -112,9 +113,16 @@ fs::path copyDatabase(const fs::path& source) {
   return kept;
 }
 
-std::optional<std::string> readItem(sqlite3* db, const char* key) {
+struct AuthFields {
+  std::optional<std::string> token;
+  std::optional<std::string> membership;
+};
+
+// One prepared statement for both keys. The unique index still does the lookup;
+// the refresh no longer prepares and steps the same query twice.
+AuthFields readAuthFields(sqlite3* db) {
   sqlite3_stmt* stmt = nullptr;
-  const char* sql = "SELECT value FROM ItemTable WHERE key = ?1 LIMIT 1";
+  const char* sql = "SELECT key, value FROM ItemTable WHERE key = ?1 OR key = ?2";
   if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
     throw AppError("token-read", std::string("Could not read Cursor session from local DB: ") +
                                      sqlite3_errmsg(db));
@@ -127,24 +135,36 @@ std::optional<std::string> readItem(sqlite3* db, const char* key) {
       }
     }
   } guard{stmt};
-  sqlite3_bind_text(stmt, 1, key, -1, SQLITE_TRANSIENT);
-  const int rc = sqlite3_step(stmt);
-  if (rc == SQLITE_DONE) {
-    return std::nullopt;
+  const char* tokenKey = "cursorAuth/accessToken";
+  const char* memberKey = "cursorAuth/stripeMembershipType";
+  sqlite3_bind_text(stmt, 1, tokenKey, -1, SQLITE_STATIC);
+  sqlite3_bind_text(stmt, 2, memberKey, -1, SQLITE_STATIC);
+  AuthFields fields;
+  for (;;) {
+    const int rc = sqlite3_step(stmt);
+    if (rc == SQLITE_DONE) {
+      return fields;
+    }
+    if (rc != SQLITE_ROW) {
+      throw AppError("token-read", std::string("Could not read Cursor session from local DB: ") +
+                                       sqlite3_errmsg(db));
+    }
+    const auto* key = sqlite3_column_text(stmt, 0);
+    const auto* text = sqlite3_column_text(stmt, 1);
+    if (!key || !text) {
+      continue;
+    }
+    const int n = sqlite3_column_bytes(stmt, 1);
+    if (n < 0) {
+      continue;
+    }
+    std::string value(reinterpret_cast<const char*>(text), static_cast<size_t>(n));
+    if (std::strcmp(reinterpret_cast<const char*>(key), tokenKey) == 0) {
+      fields.token = std::move(value);
+    } else if (std::strcmp(reinterpret_cast<const char*>(key), memberKey) == 0) {
+      fields.membership = std::move(value);
+    }
   }
-  if (rc != SQLITE_ROW) {
-    throw AppError("token-read", std::string("Could not read Cursor session from local DB: ") +
-                                     sqlite3_errmsg(db));
-  }
-  const auto* text = sqlite3_column_text(stmt, 0);
-  if (!text) {
-    return std::nullopt;
-  }
-  const int n = sqlite3_column_bytes(stmt, 0);
-  if (n < 0) {
-    return std::nullopt;
-  }
-  return std::string(reinterpret_cast<const char*>(text), static_cast<size_t>(n));
 }
 
 }  // namespace
@@ -188,13 +208,13 @@ std::optional<AuthMaterial> readAuthFromStateDb(const std::string& dbPath, const
     }
   }
 
-  auto sealedOrPlain = readItem(db.db, "cursorAuth/accessToken");
-  if (!sealedOrPlain || sealedOrPlain->empty()) {
+  auto fields = readAuthFields(db.db);
+  if (!fields.token || fields.token->empty()) {
     return std::nullopt;
   }
-  const bool sealed = isSealed(*sealedOrPlain);
-  std::string token = unsealToken(*sealedOrPlain, read.unseal);
-  wipe(*sealedOrPlain);
+  const bool sealed = isSealed(*fields.token);
+  std::string token = unsealToken(*fields.token, read.unseal);
+  wipe(*fields.token);
   token = normalizeSessionToken(token);
   if (token.empty()) {
     return std::nullopt;
@@ -203,8 +223,8 @@ std::optional<AuthMaterial> readAuthFromStateDb(const std::string& dbPath, const
   auth.accessToken = std::move(token);
   auth.sealed = sealed;
   auth.expiresAtMs = jwtExpiresAtMs(auth.accessToken);
-  if (auto membership = readItem(db.db, "cursorAuth/stripeMembershipType")) {
-    auth.membershipType = *membership;
+  if (fields.membership && !fields.membership->empty()) {
+    auth.membershipType = std::move(*fields.membership);
   }
   return auth;
 }
