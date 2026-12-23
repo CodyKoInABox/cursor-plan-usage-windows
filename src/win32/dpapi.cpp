@@ -21,7 +21,7 @@ std::vector<uint8_t> dpapiUnprotect(const uint8_t* data, size_t len) {
   if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, 0, &out) || !out.pbData) {
     throw cpu::AppError(
         "safe-storage",
-        "DPAPI unprotect failed (CryptUnprotectData). Sign in to Cursor again so it refreshes the session token.");
+        "DPAPI unprotect failed (CryptUnprotectData). Sign in to Cursor (Grok Build) again so it refreshes the session token.");
   }
   std::vector<uint8_t> key(out.pbData, out.pbData + out.cbData);
   SecureZeroMemory(out.pbData, out.cbData);

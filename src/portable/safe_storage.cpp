@@ -255,7 +255,7 @@ std::string unsealToken(std::string_view value, const UnsealOptions& options) {
   if (version == "v20") {
     throw AppError(
         "safe-storage",
-        "Cursor token uses app-bound encryption (v20), which this app cannot decrypt. Re-sign into Cursor.");
+        "Cursor token uses app-bound encryption (v20), which this app cannot decrypt. Re-sign into Cursor (Grok Build).");
   }
   return toToken(decryptBlob(blob, version, options));
 }

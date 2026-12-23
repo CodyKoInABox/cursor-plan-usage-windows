@@ -174,7 +174,7 @@ std::optional<AuthMaterial> readAuthFromStateDb(const std::string& dbPath, const
   std::error_code ec;
   if (!fs::is_regular_file(source, ec)) {
     throw AppError("token-missing",
-                   "No Cursor state database was found. Sign in to Cursor on this account.");
+                   "No Cursor state database was found. Sign in to Cursor (Grok Build) on this account.");
   }
 
   TempDir cleanup;

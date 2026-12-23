@@ -50,6 +50,7 @@ std::string cursorStateDbPathFor(std::string_view platform, std::string_view hom
   } else {
     root = pathJoin(false, {home, ".config"});
   }
+  // Folder name remains "Cursor" for Cursor and Grok Build desktop installs.
   return pathJoin(windows, {root, "Cursor", "User", "globalStorage", "state.vscdb"});
 }
 

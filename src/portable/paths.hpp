@@ -9,7 +9,9 @@ namespace cpu {
 // Join with '\' on Windows-style paths and '/' otherwise. Empty parts are skipped.
 std::string pathJoin(bool windows, std::initializer_list<std::string_view> parts);
 
-// Cursor globalStorage state.vscdb. appData is used only for win32.
+// Cursor (also called Grok Build) globalStorage state.vscdb. appData is used
+// only for win32. The desktop app still stores data under the Cursor folder
+// name, so paths stay Cursor-named for both brands.
 std::string cursorStateDbPathFor(std::string_view platform, std::string_view home,
                                  std::string_view appData = {});
 
