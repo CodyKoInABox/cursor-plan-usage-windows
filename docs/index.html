@@ -7,7 +7,7 @@
     <title>Cursor Plan Usage for Windows</title>
     <meta
       name="description"
-      content="A Windows tray app that shows Cursor Models and Other Models usage, billing-cycle progress, on-demand spend, and a spending forecast. The session token stays in memory."
+      content="A Windows tray app for Cursor (also called Grok Build) that shows Cursor Models and Other Models usage, billing-cycle progress, on-demand spend, and a spending forecast. The session token stays in memory."
     />
     <link rel="icon" href="assets/icon.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -59,14 +59,15 @@
             height="128"
           />
           <h1 id="content" class="brand-hero" tabindex="-1">Cursor Plan Usage</h1>
-          <p class="tagline">How much of your Cursor plan is gone?</p>
+          <p class="tagline">How much of your Cursor (Grok Build) plan is gone?</p>
           <p class="lede">
             A native Windows tray app for the same Cursor Models and Other
             Models numbers as the
             <a href="https://codykoinabox.github.io/cursor-plan-usage/">Cursor Plan Usage</a>
-            extension. Two notification icons show the meters. Left-click either
-            one for the detail popup, the billing cycle, on-demand spend, and
-            the spending forecast.
+            extension. Cursor is also called Grok Build; this app keeps Cursor
+            branding and reads the same local session. Two notification icons
+            show the meters. Left-click either one for the detail popup, the
+            billing cycle, on-demand spend, and the spending forecast.
           </p>
           <div class="cta-row">
             <a
@@ -197,7 +198,8 @@
               </li>
               <li>
                 One instance runs at a time. There is no separate login: the
-                app reads the Cursor session already on this Windows account
+                app reads the Cursor (Grok Build) session already on this
+                Windows account
               </li>
             </ul>
           </article>
@@ -400,8 +402,10 @@
             <code>settings.ini</code>, or to the log. There is no telemetry.
             The only network call is to <code>https://api2.cursor.sh</code>
             (<code>GetCurrentPeriodUsage</code>, and best-effort
-            <code>GetPlanInfo</code>). The account email is not read and is
-            not shown. Logs in
+            <code>GetPlanInfo</code>). The session is read from Cursor’s
+            (Grok Build’s) local <code>state.vscdb</code> under the Cursor-named
+            AppData folder. The account email is not read and is not shown.
+            Logs in
             <code>%APPDATA%\cursor-plan-usage-windows\app.log</code> are
             redacted. The same rules are written up in the
             <a href="https://github.com/CodyKoInABox/cursor-plan-usage-windows/blob/main/README.md#privacy">README</a>.
@@ -412,9 +416,9 @@
           <p>
             The
             <a href="https://codykoinabox.github.io/cursor-plan-usage/">Cursor Plan Usage</a>
-            extension shows these meters in the Cursor sidebar and status bar.
-            This Windows app does not include the extension’s git windows,
-            usage history, or CSV export. Source:
+            extension shows these meters in the Cursor (Grok Build) sidebar and
+            status bar. This Windows app does not include the extension’s git
+            windows, usage history, or CSV export. Source:
             <a href="https://github.com/CodyKoInABox/cursor-plan-usage">CodyKoInABox/cursor-plan-usage</a>.
           </p>
         </div>
