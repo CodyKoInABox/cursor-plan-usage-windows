@@ -1,5 +1,6 @@
 ; Per-user installer. No administrator rights.
 ; Compile: ISCC.exe /DExePath=path\to\cursor-plan-usage-windows.exe installer\cursor-plan-usage.iss
+; App branding stays "Cursor Plan Usage"; Cursor the editor is also called Grok Build.
 
 #ifndef ExePath
   #define ExePath "..\build\Release\cursor-plan-usage-windows.exe"

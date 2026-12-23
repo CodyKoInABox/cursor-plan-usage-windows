@@ -91,9 +91,9 @@ std::string describeHttp(const std::string& path, const HttpResponse& response) 
   if (response.status == 401) {
     const std::string detail = redactSecrets(clip(response.body, 180));
     if (detail.empty()) {
-      return "Cursor API unauthorized (401). Sign in to Cursor again.";
+      return "Cursor API unauthorized (401). Sign in to Cursor (Grok Build) again.";
     }
-    return "Cursor API unauthorized (401). Sign in to Cursor again. " + detail;
+    return "Cursor API unauthorized (401). Sign in to Cursor (Grok Build) again. " + detail;
   }
   std::string detail = redactSecrets(clip(response.body, 180));
   if (!detail.empty()) {
@@ -116,7 +116,7 @@ FetchResult fetchUsage(const FetchRequest& request) {
     auto loaded = readAuthFromStateDb(request.stateDbPath, read);
     if (!loaded || loaded->accessToken.empty()) {
       return fail("token-missing",
-                  "No Cursor access token found. Sign in to Cursor on this Windows account.");
+                  "No Cursor access token found. Sign in to Cursor (Grok Build) on this Windows account.");
     }
     auth = std::move(*loaded);
   } catch (const AppError& ex) {
@@ -138,7 +138,7 @@ FetchResult fetchUsage(const FetchRequest& request) {
                                        std::chrono::system_clock::now().time_since_epoch())
                                        .count())) {
     return fail("token-expired",
-                "Cursor's local session token has expired. Sign in to Cursor again so it refreshes the token.");
+                "Cursor's local session token has expired. Sign in to Cursor (Grok Build) again so it refreshes the token.");
   }
 
   const std::string base = apiBase(request.apiBaseUrl);

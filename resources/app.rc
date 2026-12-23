@@ -19,7 +19,7 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "CodyKoInABox"
-      VALUE "FileDescription", "Cursor Plan Usage"
+      VALUE "FileDescription", "Cursor Plan Usage for Cursor (Grok Build)"
       VALUE "FileVersion", "0.1.0"
       VALUE "InternalName", "cursor-plan-usage-windows"
       VALUE "OriginalFilename", "cursor-plan-usage-windows.exe"

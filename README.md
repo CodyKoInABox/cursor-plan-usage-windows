@@ -2,6 +2,8 @@
 
 A small native Windows tray app that shows the same Cursor Models (CM) and Other Models (OM) numbers as the [Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) extension. One notification icon sits in the tray. It is that project's logo and does not draw a percent. Hover it for `CM 45% · OM 20%`, plus the last update and any error. Left-click it for the billing-cycle breakdown.
 
+Cursor is also called **Grok Build**. This app keeps Cursor branding, identifiers, and data-path names, and mentions Grok Build where that helps readers recognize the renamed desktop app.
+
 The extension is the source of truth for the unofficial `api2.cursor.sh` endpoints, the `state.vscdb` token lookup, DPAPI decryption, and the meter math. This app does not include the extension's git features (since last commit, this branch, usage history, or CSV export). Its website is [codykoinabox.github.io/cursor-plan-usage](https://codykoinabox.github.io/cursor-plan-usage/). This Windows app's website is [codykoinabox.github.io/cursor-plan-usage-windows](https://codykoinabox.github.io/cursor-plan-usage-windows/).
 
 ## Install
@@ -58,9 +60,9 @@ The refresh timer never runs faster than the configured interval. A failed reque
 
 ## How sign-in works
 
-There is no separate login. On each refresh the app opens Cursor's `state.vscdb` read-only from `%APPDATA%\Cursor\User\globalStorage\`. It reads `cursorAuth/accessToken` and `cursorAuth/stripeMembershipType`, then closes the database. It does not read the account email, and the email is not shown.
+There is no separate login. On each refresh the app opens Cursor's (Grok Build's) `state.vscdb` read-only from `%APPDATA%\Cursor\User\globalStorage\`. Grok Build still uses that Cursor-named folder; this app does not look under a separate Grok Build AppData path. It reads `cursorAuth/accessToken` and `cursorAuth/stripeMembershipType`, then closes the database. It does not read the account email, and the email is not shown.
 
-A plain token is used as-is. A `cursor-safe-storage:v1` value is decrypted in memory. On Windows that is the Chromium `v10` layout: AES-256-GCM, with the key unwrapped through DPAPI (`CryptUnprotectData`) from Cursor's `Local State`. App-bound `v20` tokens cannot be decrypted; the tooltip and popup say so and ask you to sign in to Cursor again. An expired JWT is not sent to the API.
+A plain token is used as-is. A `cursor-safe-storage:v1` value is decrypted in memory. On Windows that is the Chromium `v10` layout: AES-256-GCM, with the key unwrapped through DPAPI (`CryptUnprotectData`) from Cursor's `Local State`. App-bound `v20` tokens cannot be decrypted; the tooltip and popup say so and ask you to sign in to Cursor (Grok Build) again. An expired JWT is not sent to the API.
 
 The token stays in memory for that request and is wiped before the function returns. It is not written to disk and not written to the log.
 
@@ -107,13 +109,13 @@ On this Windows 10 machine the popup and the settings window were opened in the 
 The Windows executable cross-compiles with MinGW GCC (`x86_64-w64-mingw32-g++`), including the resource script, and GitHub Actions links it with MSVC. The Inno Setup installer is built only on `v*` tags and has not been run. These still need a real Windows session:
 
 - dragging the logo icon out of the overflow, and the same placement on Windows 11
-- DPAPI `CryptUnprotectData` against a real Cursor `Local State`
+- DPAPI `CryptUnprotectData` against a real Cursor (Grok Build) `Local State`
 - the popup and settings at 125% and 150% DPI
 - the Inno Setup installer and the "start with Windows" registry value
 
 ## Related
 
-[Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) is the editor extension this app follows. The tray icon is its logo. The extension's own site is [codykoinabox.github.io/cursor-plan-usage](https://codykoinabox.github.io/cursor-plan-usage/).
+[Cursor Plan Usage](https://github.com/CodyKoInABox/cursor-plan-usage) is the editor extension this app follows (for Cursor, also called Grok Build). The tray icon is its logo. The extension's own site is [codykoinabox.github.io/cursor-plan-usage](https://codykoinabox.github.io/cursor-plan-usage/).
 
 This Windows app's site is [codykoinabox.github.io/cursor-plan-usage-windows](https://codykoinabox.github.io/cursor-plan-usage-windows/).
 

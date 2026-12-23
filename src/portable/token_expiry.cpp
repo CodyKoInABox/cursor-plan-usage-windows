@@ -35,7 +35,7 @@ std::string fmtTokenExpiry(std::optional<int64_t> expiresAtMs, int64_t nowMs) {
 
 std::string tokenExpiryMessage(int64_t expiresAtMs, int64_t nowMs) {
   return "Plan Usage: session token expires " + fmtTokenExpiry(expiresAtMs, nowMs) +
-         ". Keep Cursor signed in, or set a new session token.";
+         ". Keep Cursor (Grok Build) signed in, or set a new session token.";
 }
 
 }  // namespace cpu
